@@ -1,0 +1,227 @@
+/* Area del flowchart */
+.workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-base);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.workspace.is-panning {
+  cursor: grabbing;
+}
+
+.workspace.is-connecting {
+  cursor: crosshair;
+}
+
+/* Griglia neutra sincronizzata con pan e zoom */
+.canvas-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+  background-position: 0 0;
+}
+
+/* Layer trasformabile per nodi e connessioni */
+.canvas-viewport {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.canvas-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.canvas-nodes {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Linee di collegamento tra i blocchi */
+.canvas-edge__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.canvas-edge__line {
+  fill: none;
+  stroke: #7a7a7a;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  pointer-events: none;
+  transition: stroke 0.12s ease, stroke-width 0.12s ease;
+}
+
+.canvas-edge:hover .canvas-edge__line {
+  stroke: var(--danger);
+  stroke-width: 2.5px;
+}
+
+.canvas-edge.is-active .canvas-edge__line {
+  stroke: var(--accent-bright);
+  stroke-width: 2.5px;
+}
+
+.canvas-edge__preview {
+  fill: none;
+  stroke: var(--accent-bright);
+  stroke-width: 2px;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* Indicatore discreto di posizione e zoom */
+.canvas-hud {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.canvas-hud__coords {
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-hud__sep {
+  width: 1px;
+  height: 14px;
+  background-color: var(--border-default);
+}
+
+.canvas-hud__btn {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-hud__btn:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Menu contestuale al tasto destro sul canvas */
+.canvas-context-menu {
+  position: absolute;
+  z-index: 20;
+  display: none;
+  min-width: 170px;
+  padding: 4px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.canvas-context-menu.is-open {
+  display: block;
+}
+
+.canvas-context-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.canvas-context-menu__item:hover {
+  background-color: #04395e;
+  color: #ffffff;
+}
+
+.canvas-context-menu__item:active {
+  background-color: var(--accent);
+}
+
+.canvas-context-menu__item:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.canvas-context-menu__item:disabled:hover {
+  background-color: transparent;
+  color: var(--text-primary);
+}
+
+.canvas-context-menu__item--danger:not(:disabled) {
+  color: #f87171;
+}
+
+.canvas-context-menu__item--danger:not(:disabled):hover {
+  background-color: var(--danger-soft);
+  color: #fca5a5;
+}
+
+.canvas-context-menu__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.canvas-context-menu__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

@@ -1,0 +1,704 @@
+/* Nodi del flowchart */
+.flow-node {
+  position: absolute;
+  min-width: 180px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: default;
+  user-select: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.flow-node.is-will-delete {
+  opacity: 0.65;
+  border-color: var(--danger);
+}
+
+.flow-node.is-attach-target {
+  border-color: var(--accent-bright);
+}
+
+.flow-node.is-attach-rejected {
+  border-color: var(--danger);
+}
+
+.flow-node.is-will-attach {
+  opacity: 0.75;
+  border-color: var(--accent-bright);
+}
+
+.flow-node.is-editing {
+  border-color: var(--accent-bright);
+  box-shadow:
+    0 0 0 1px var(--accent-bright),
+    0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.flow-node.is-running {
+  border-color: var(--accent-bright) !important;
+  box-shadow:
+    0 0 0 2px rgba(55, 148, 255, 0.35),
+    0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.flow-node.is-executed {
+  border-color: #2ea043 !important;
+  box-shadow:
+    0 0 0 1px rgba(46, 160, 67, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.flow-node.is-error {
+  border-color: var(--danger) !important;
+  box-shadow:
+    0 0 0 2px rgba(241, 76, 76, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.flow-node__header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: 9px 9px 0 0;
+  cursor: grab;
+}
+
+.flow-node__go-logo {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  color: #3794ff;
+  pointer-events: none;
+}
+
+.flow-node__go-logo svg {
+  display: block;
+}
+
+.flow-node__header:active {
+  cursor: grabbing;
+}
+
+/* Input (Prompt Utente) e Output: Grigio scuro neutro VS Code */
+.flow-node--input,
+.flow-node--output {
+  background: #252526;
+  border-color: #3c3c3c;
+}
+
+.flow-node--input:hover,
+.flow-node--input.is-dragging,
+.flow-node--output:hover,
+.flow-node--output.is-dragging {
+  border-color: #5a5a5a;
+}
+
+.flow-node--output .flow-node__port--in {
+  border-color: #252526;
+}
+
+.flow-node--output .flow-node__port--in:hover,
+.flow-node--output .flow-node__port--in.is-target-hover {
+  background: var(--accent-bright);
+}
+
+/* Code Executor: Grigio scuro VS Code con accento neutro */
+.flow-node--code-executor {
+  background: #252526;
+  border-color: #3c3c3c;
+}
+
+.flow-node--code-executor:hover,
+.flow-node--code-executor.is-dragging {
+  border-color: #5a5a5a;
+}
+
+.flow-node--code-executor .flow-node__port {
+  border-color: #3c3c3c;
+}
+
+.flow-node--code-executor .flow-node__port:hover,
+.flow-node--code-executor .flow-node__port.is-target-hover {
+  background: var(--accent-bright);
+}
+
+/* Variabile Locale (Verde scuro discreto) */
+.flow-node--variable {
+  background: #1c2b24;
+  border-color: #2e4a3d;
+}
+
+.flow-node--variable:hover,
+.flow-node--variable.is-dragging {
+  border-color: #3f6956;
+}
+
+.flow-node--variable .flow-node__port {
+  border-color: #2e4a3d;
+}
+
+.flow-node--variable .flow-node__port:hover,
+.flow-node--variable .flow-node__port.is-target-hover {
+  background: #4ec9b0;
+}
+
+.flow-node--variable.is-static-var {
+  background: #16211c;
+  border-color: #253b31;
+}
+
+/* Variabile Globale (Viola scuro discreto) */
+.flow-node--variable.is-global-var {
+  background: #272030;
+  border-color: #443754;
+}
+
+.flow-node--variable.is-global-var:hover,
+.flow-node--variable.is-global-var.is-dragging {
+  border-color: #5f4d75;
+}
+
+.flow-node--variable.is-global-var .flow-node__port {
+  border-color: #443754;
+}
+
+.flow-node--variable.is-global-var .flow-node__port:hover,
+.flow-node--variable.is-global-var .flow-node__port.is-target-hover {
+  background: #c586c0;
+}
+
+.flow-node--variable.is-global-var.is-static-var {
+  background: #1d1824;
+  border-color: #342a40;
+}
+
+.flow-node--code-executor:not(.blocks-panel__preview-node) {
+  width: 300px;
+}
+
+.flow-node--variable:not(.blocks-panel__preview-node) {
+  width: 190px;
+}
+
+.flow-node--variable.is-static-var .flow-node__port--in {
+  display: none;
+}
+
+.flow-node--input .flow-node__header,
+.flow-node--output .flow-node__header {
+  border-radius: 9px;
+}
+
+.flow-node--input .flow-node__title,
+.flow-node--output .flow-node__title,
+.flow-node--if .flow-node__title,
+.flow-node--variable .flow-node__title,
+.flow-node--code-executor .flow-node__title {
+  color: var(--text-primary);
+}
+
+/* Blocco If: Grigio scuro neutro VS Code con uscite True / False */
+.flow-node--if {
+  background: #252526;
+  border-color: #3c3c3c;
+}
+
+.flow-node--if:hover,
+.flow-node--if.is-dragging {
+  border-color: #5a5a5a;
+}
+
+.flow-node--if > .flow-node__port--in {
+  border-color: #3c3c3c;
+}
+
+.flow-node--if > .flow-node__port--in:hover,
+.flow-node--if > .flow-node__port--in.is-target-hover {
+  background: var(--accent-bright);
+}
+
+.flow-node--if .flow-node__body--if {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.if-branch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  background: rgba(24, 24, 24, 0.65);
+}
+
+.if-branch__label {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.if-branch--true .if-branch__label {
+  color: #4ec9b0;
+}
+
+.flow-node--if .if-branch--true .flow-node__port--out {
+  right: -18px;
+  border-color: #2ea043;
+}
+
+.flow-node--if .if-branch--true .flow-node__port--out:hover,
+.flow-node--if .if-branch--true .flow-node__port--out.is-target-hover {
+  background: #2ea043;
+}
+
+.if-branch--false .if-branch__label {
+  color: #f48771;
+}
+
+.flow-node--if .if-branch--false .flow-node__port--out {
+  right: -18px;
+  border-color: #f14c4c;
+}
+
+.flow-node--if .if-branch--false .flow-node__port--out:hover,
+.flow-node--if .if-branch--false .flow-node__port--out.is-target-hover {
+  background: #f14c4c;
+}
+
+.flow-node__title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.flow-node__body {
+  padding: 10px 14px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.flow-node__body--code {
+  padding: 0 10px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.flow-node__code-preview {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-code);
+  color: #d4d4d4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-height: 76px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.flow-node__code-preview.is-empty {
+  color: var(--text-muted);
+}
+
+.flow-node__code-preview:hover {
+  border-color: var(--border-strong);
+}
+
+/* Corpo e impostazioni del blocco Variabile */
+.flow-node__body--variable {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 10px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.var-settings-drawer {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  width: 196px;
+  padding: 8px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.var-settings-drawer.is-open {
+  display: flex;
+}
+
+.var-settings-btn {
+  position: absolute;
+  bottom: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.var-settings-btn:hover,
+.var-settings-btn.is-open {
+  transform: translateX(-50%) scale(1.1);
+  background: var(--bg-surface-hover);
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.var-settings-btn svg {
+  display: block;
+}
+
+.var-toggle-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-input);
+}
+
+.var-toggle-btn {
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.var-toggle-btn.is-active {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.flow-node__var-value {
+  margin-top: 0;
+  font-size: 11.5px;
+}
+
+.var-global-dropdown {
+  position: relative;
+  width: 100%;
+}
+
+.var-global-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-default);
+  border-radius: 5px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.var-global-trigger:hover,
+.var-global-dropdown.is-open .var-global-trigger {
+  border-color: var(--accent);
+}
+
+.var-global-trigger__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.var-global-trigger__chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.12s ease;
+}
+
+.var-global-dropdown.is-open .var-global-trigger__chevron {
+  transform: rotate(180deg);
+}
+
+.var-global-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 25;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.var-global-dropdown.is-open .var-global-menu {
+  display: flex;
+}
+
+.var-global-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.var-global-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.var-global-option.is-selected {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.var-global-option__name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.var-global-option__source {
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.var-global-empty {
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.flow-node__var-input {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  background: rgba(24, 24, 24, 0.7);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.flow-node__var-input::placeholder {
+  color: var(--text-muted);
+}
+
+.flow-node__var-input:focus {
+  border-color: var(--accent);
+}
+
+/* Variabili agganciate sotto Code Executor */
+.code-attached-vars {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 200px;
+}
+
+.code-attached-vars::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+  border-radius: 1px;
+  background: #474747;
+}
+
+.code-attached-vars.is-empty {
+  display: none;
+}
+
+.code-attached-var {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 14px;
+  border: 1px solid #2e4a3d;
+  border-radius: 8px;
+  background: #1c2b24;
+}
+
+.code-attached-var.is-static-var {
+  background: #16211c;
+  border-color: #253b31;
+}
+
+.code-attached-var.is-global-var {
+  background: #272030;
+  border-color: #443754;
+}
+
+.code-attached-var.is-global-var.is-static-var {
+  background: #1d1824;
+  border-color: #342a40;
+}
+
+.code-attached-var .flow-node__port--in {
+  left: -6px;
+  border-color: #2e4a3d;
+}
+
+.code-attached-var.is-global-var .flow-node__port--in {
+  border-color: #443754;
+}
+
+.code-attached-var__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.code-attached-var__input::placeholder {
+  color: var(--text-muted);
+}
+
+.code-attached-var__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.code-attached-var:hover .code-attached-var__remove {
+  opacity: 1;
+}
+
+.code-attached-var__remove:hover {
+  background: var(--danger-soft);
+  color: #f48771;
+}
+
+/* Porte di ingresso e uscita dei nodi */
+.flow-node__port {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e0e0e0;
+  border: 2.5px solid #1e1e1e;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.flow-node__port--in {
+  left: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-color: #1e1e1e;
+  cursor: crosshair;
+}
+
+.flow-node__port--in:hover,
+.flow-node__port--in.is-target-hover {
+  transform: translateY(-50%) scale(1.25);
+  background: var(--accent-bright);
+}
+
+.flow-node__port--out {
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: crosshair;
+}
+
+.flow-node__port--out:hover,
+.flow-node__port--out.is-target-hover {
+  transform: translateY(-50%) scale(1.25);
+  background: var(--accent-bright);
+}

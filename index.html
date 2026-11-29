@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NativAgent</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="top-bar" role="toolbar" aria-label="Barra degli strumenti" data-tauri-drag-region>
+        <div class="top-bar__left" data-tauri-drag-region>
+          <div class="top-bar__brand" data-tauri-drag-region>
+            <span class="top-bar__logo" aria-hidden="true"></span>
+            <span class="top-bar__title" data-tauri-drag-region>NativAgent</span>
+          </div>
+          <div class="top-bar__group" id="toolbar-left" data-tauri-drag-region>
+            <button type="button" class="top-bar-action-btn" id="btn-import-project" title="Importa progetto (.nagent)">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2.5v7.5M5 7l3 3 3-3M2.5 11.5v1.25c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Importa</span>
+            </button>
+            <button type="button" class="top-bar-action-btn" id="btn-export-project" title="Esporta progetto (.nagent)">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 10V2.5M5 5.5 8 2.5l3 3M2.5 11.5v1.25c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Esporta</span>
+            </button>
+          </div>
+        </div>
+        <div class="top-bar__group" id="toolbar-center" data-tauri-drag-region></div>
+        <div class="top-bar__right" data-tauri-drag-region>
+          <div class="top-bar__group" id="toolbar-right" data-tauri-drag-region></div>
+          <div class="history-controls" aria-label="Cronologia azioni">
+            <button type="button" class="history-btn" id="btn-undo" title="Annulla (Ctrl+Z)" aria-label="Annulla" disabled>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4.5 6.5H10a3.5 3.5 0 1 1 0 7H7.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M6.5 4 4 6.5 6.5 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="button" class="history-btn" id="btn-redo" title="Ripristina (Ctrl+Y)" aria-label="Ripristina" disabled>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M11.5 6.5H6a3.5 3.5 0 1 0 0 7h2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M9.5 4 12 6.5 9.5 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="execution-controls" aria-label="Esecuzione e compilazione">
+            <button type="button" class="exec-btn exec-btn--run" id="btn-run-workflow" title="Esegui workflow in sandbox">
+              <svg class="icon-play" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4.5 3.25a.6.6 0 0 1 .9-.52l8 4.75a.6.6 0 0 1 0 1.04l-8 4.75a.6.6 0 0 1-.9-.52V3.25Z"/>
+              </svg>
+              <svg class="icon-stop" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/>
+              </svg>
+              <span class="exec-btn__label">Esegui</span>
+            </button>
+            <button type="button" class="exec-btn exec-btn--compile" id="btn-compile-workflow" title="Compila workflow">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M9.75 2.75 13.25 6.25l-1.5 1.5-3.5-3.5 1.5-1.5ZM7.25 5.25l3.5 3.5-5.5 5.5H2.75v-2.5l4.5-6.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+              </svg>
+              <span>Compila</span>
+            </button>
+          </div>
+          <span class="top-bar__divider" aria-hidden="true"></span>
+          <div class="window-controls" id="window-controls" aria-label="Controlli finestra">
+            <button type="button" class="window-btn window-btn--minimize" id="win-minimize" title="Riduci a icona" aria-label="Riduci a icona">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button type="button" class="window-btn window-btn--maximize" id="win-maximize" title="Ingrandisci" aria-label="Ingrandisci">
+              <svg class="icon-maximize" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="3" y="3" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.35" />
+              </svg>
+              <svg class="icon-restore" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button type="button" class="window-btn window-btn--close" id="win-close" title="Chiudi" aria-label="Chiudi">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+      <div class="main-layout">
+        <aside class="blocks-panel" id="blocks-sidebar" aria-label="Blocchi disponibili"></aside>
+        <main class="workspace" id="flowchart-workspace" aria-label="Area flowchart">
+          <div class="canvas-grid" id="canvas-grid"></div>
+          <div class="canvas-viewport" id="canvas-viewport">
+            <svg class="canvas-edges" id="canvas-edges"></svg>
+            <div class="canvas-nodes" id="canvas-nodes"></div>
+          </div>
+          <div class="canvas-hud" id="canvas-hud">
+            <span class="canvas-hud__coords" id="hud-coords">X: 0 · Y: 0</span>
+            <span class="canvas-hud__sep"></span>
+            <button type="button" class="canvas-hud__btn" id="hud-zoom" title="Ripristina zoom e posizione">100%</button>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

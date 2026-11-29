@@ -1,0 +1,6 @@
+@import './styles/theme.css';
+@import './styles/topbar.css';
+@import './styles/sidebar.css';
+@import './styles/canvas.css';
+@import './styles/nodes.css';
+@import './styles/code-editor.css';

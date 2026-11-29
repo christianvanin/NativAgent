@@ -1,0 +1,15 @@
+{
+  "id": "variable",
+  "name": "Variabile",
+  "version": "1.0.0",
+  "author": "NativAgent Community",
+  "description": "Definisce una variabile nominata da collegare o agganciare a un blocco compatibile.",
+  "category": "data",
+  "showInPalette": true,
+  "ports": {
+    "in": true,
+    "out": true
+  },
+  "width": 190,
+  "attachTargetTypes": ["code-executor", "input", "if"]
+}

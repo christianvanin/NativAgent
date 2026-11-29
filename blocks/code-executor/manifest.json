@@ -1,0 +1,14 @@
+{
+  "id": "code-executor",
+  "name": "Code Executor",
+  "version": "1.0.0",
+  "author": "NativAgent Community",
+  "description": "Esegue una funzione Go personalizzata e restituisce il risultato come output del blocco.",
+  "category": "code",
+  "showInPalette": true,
+  "ports": {
+    "in": true,
+    "out": true
+  },
+  "width": 300
+}
