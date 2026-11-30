@@ -11,5 +11,5 @@
     "out": true
   },
   "width": 190,
-  "attachTargetTypes": ["code-executor", "input", "if"]
+  "attachTargetTypes": ["code-executor", "input", "if", "local-ai", "json-forge", "text"]
 }

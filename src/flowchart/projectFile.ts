@@ -22,13 +22,14 @@ export function serializeProject(
   viewport: ViewportState,
   nodes: FlowNodeData[],
   edges: FlowEdgeData[],
-  projectName = 'nativagent-project'
+  projectName = 'nativagent-project',
+  projectId?: string
 ): string {
   const now = new Date().toISOString();
   const payload: ProjectFileSchema = {
     formatVersion: PROJECT_FORMAT_VERSION,
     project: {
-      id: crypto.randomUUID ? crypto.randomUUID() : `proj-${Date.now()}`,
+      id: projectId || (crypto.randomUUID ? crypto.randomUUID() : `proj-${Date.now()}`),
       name: projectName,
       createdAt: now,
       updatedAt: now,
@@ -78,29 +79,54 @@ export function parseProject(rawText: string): ProjectFileSchema {
   };
 }
 
-interface SaveFilePickerWindow extends Window {
+export interface ProjectFileHandle {
+  name: string;
+  createWritable: () => Promise<{
+    write: (data: string) => Promise<void>;
+    close: () => Promise<void>;
+  }>;
+}
+
+interface PickerWindow extends Window {
   showSaveFilePicker?: (options?: {
     suggestedName?: string;
     types?: Array<{
       description?: string;
       accept: Record<string, string[]>;
     }>;
-  }) => Promise<{
-    name: string;
-    createWritable: () => Promise<{
-      write: (data: string) => Promise<void>;
-      close: () => Promise<void>;
+  }) => Promise<ProjectFileHandle>;
+  showOpenFilePicker?: (options?: {
+    multiple?: boolean;
+    types?: Array<{
+      description?: string;
+      accept: Record<string, string[]>;
     }>;
-  }>;
+  }) => Promise<Array<ProjectFileHandle & { getFile: () => Promise<File> }>>;
+}
+
+export async function saveProjectToHandle(
+  handle: ProjectFileHandle,
+  viewport: ViewportState,
+  nodes: FlowNodeData[],
+  edges: FlowEdgeData[],
+  fallbackName = 'progetto',
+  projectId?: string
+): Promise<void> {
+  const baseName = handle.name.replace(new RegExp(`${PROJECT_EXTENSION}$`, 'i'), '');
+  const content = serializeProject(viewport, nodes, edges, baseName || fallbackName, projectId);
+  const writable = await handle.createWritable();
+  await writable.write(content);
+  await writable.close();
 }
 
 export async function saveProjectFileWithPicker(
   viewport: ViewportState,
   nodes: FlowNodeData[],
   edges: FlowEdgeData[],
-  defaultName = 'progetto'
-): Promise<void> {
-  const win = window as SaveFilePickerWindow;
+  defaultName = 'progetto',
+  projectId?: string
+): Promise<ProjectFileHandle | null> {
+  const win = window as PickerWindow;
   const suggested = defaultName.endsWith(PROJECT_EXTENSION)
     ? defaultName
     : `${defaultName}${PROJECT_EXTENSION}`;
@@ -116,24 +142,20 @@ export async function saveProjectFileWithPicker(
           },
         ],
       });
-      const baseName = handle.name.replace(new RegExp(`${PROJECT_EXTENSION}$`, 'i'), '');
-      const content = serializeProject(viewport, nodes, edges, baseName || defaultName);
-      const writable = await handle.createWritable();
-      await writable.write(content);
-      await writable.close();
-      return;
+      await saveProjectToHandle(handle, viewport, nodes, edges, defaultName, projectId);
+      return handle;
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        return;
+        return null;
       }
     }
   }
 
   // Fallback per ambienti senza File System Access API
   const entered = window.prompt('Nome del progetto:', defaultName);
-  if (entered === null) return;
+  if (entered === null) return null;
   const cleanName = entered.trim() || defaultName;
-  const content = serializeProject(viewport, nodes, edges, cleanName);
+  const content = serializeProject(viewport, nodes, edges, cleanName, projectId);
   const safeName = cleanName.endsWith(PROJECT_EXTENSION)
     ? cleanName
     : `${cleanName}${PROJECT_EXTENSION}`;
@@ -147,12 +169,41 @@ export async function saveProjectFileWithPicker(
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  return null;
 }
 
-export function openProjectFilePicker(
-  onLoaded: (project: ProjectFileSchema) => void,
+export async function openProjectFilePicker(
+  onLoaded: (project: ProjectFileSchema, handle: ProjectFileHandle | null) => void,
   onError?: (err: unknown) => void
-): void {
+): Promise<void> {
+  const win = window as PickerWindow;
+
+  if (typeof win.showOpenFilePicker === 'function') {
+    try {
+      const [handle] = await win.showOpenFilePicker({
+        multiple: false,
+        types: [
+          {
+            description: 'Progetto NativAgent',
+            accept: { 'application/x-nativagent': [PROJECT_EXTENSION, '.json'] },
+          },
+        ],
+      });
+      if (!handle) return;
+      const file = await handle.getFile();
+      const text = await file.text();
+      const parsed = parseProject(text);
+      onLoaded(parsed, handle);
+      return;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      onError?.(err);
+      return;
+    }
+  }
+
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = `${PROJECT_EXTENSION},application/json`;
@@ -163,7 +214,7 @@ export function openProjectFilePicker(
     try {
       const text = await file.text();
       const parsed = parseProject(text);
-      onLoaded(parsed);
+      onLoaded(parsed, null);
     } catch (err) {
       onError?.(err);
     }

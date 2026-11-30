@@ -75,6 +75,9 @@ export function buildFlowNodeElement(
 
   if (def?.manifest.ports.out) {
     const outPort = callbacks.createPort(nodeData.id, 'out', 'Uscita', 'out');
+    if (nodeData.type === 'input' && (nodeData.models?.length ?? 0) > 0) {
+      outPort.hidden = true;
+    }
     ports.set('out', outPort);
     nodeEl.appendChild(outPort);
   }

@@ -1,6 +1,7 @@
 import { blockRegistry } from './blockRegistry';
 import { BlocksPalette } from './blocksPalette';
 import { CodeEditorPanel } from './codeEditorPanel';
+import { LocalAiPanel } from './localAiPanel';
 import { renderEdgesSvg, type PendingConnection } from './edgeRenderer';
 import { buildFlowNodeElement, refreshNodeView } from './nodeFactory';
 import {
@@ -8,6 +9,8 @@ import {
   parseProject,
   PROJECT_EXTENSION,
   saveProjectFileWithPicker,
+  saveProjectToHandle,
+  type ProjectFileHandle,
   type ProjectFileSchema,
 } from './projectFile';
 import type { FlowEdgeData, FlowNodeData, ViewportState } from './types';
@@ -30,6 +33,7 @@ export class FlowchartCanvas {
   private zoomBtn: HTMLButtonElement | null;
   private palette: BlocksPalette;
   private codeEditorPanel: CodeEditorPanel;
+  private localAiPanel: LocalAiPanel;
 
   private panX = 0;
   private panY = 0;
@@ -49,6 +53,10 @@ export class FlowchartCanvas {
   private isRestoringHistory = false;
   private undoBtn: HTMLButtonElement | null;
   private redoBtn: HTMLButtonElement | null;
+  private projectId: string =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `proj-${Date.now()}`;
   private nodeMenuEl: HTMLElement;
   private nodeMenuTargetId: string | null = null;
   private nodeMenuCopyBtn!: HTMLButtonElement;
@@ -87,12 +95,31 @@ export class FlowchartCanvas {
       onSpawnBlock: (block, x, y, clientX, clientY) => {
         const attachTargets = this.getAttachTargets(block.manifest);
         if (attachTargets.length > 0 && clientX !== undefined && clientY !== undefined) {
+          if (block.manifest.id === 'models-list') {
+            for (const entry of this.nodes.values()) {
+              if (!attachTargets.includes(entry.data.type)) continue;
+              const hitModelId = this.findAttachedModelAt(
+                entry.el,
+                clientX,
+                clientY
+              );
+              if (hitModelId) {
+                this.attachSubModelToPrompt(entry.data.id, hitModelId);
+                return;
+              }
+            }
+          }
+
           const targetNode = this.findNodeOfTypesAt(
             attachTargets,
             clientX,
             clientY
           );
           if (targetNode) {
+            if (block.manifest.id === 'models-list') {
+              this.attachModelToPrompt(targetNode.data.id);
+              return;
+            }
             this.attachVariableToTarget(targetNode.data.id, {
               name: '',
               scope: targetNode.data.type === 'input' ? 'global' : 'local',
@@ -101,6 +128,11 @@ export class FlowchartCanvas {
             });
             return;
           }
+        }
+
+        // `models-list` è applicabile solo agganciandolo al blocco "Prompt Utente"
+        if (block.manifest.id === 'models-list') {
+          return;
         }
 
         this.blockCounter += 1;
@@ -117,6 +149,23 @@ export class FlowchartCanvas {
         );
       },
     });
+
+    this.localAiPanel = new LocalAiPanel(
+      workspace,
+      () => this.getProjectId(),
+      (nodeId) => {
+        const entry = this.nodes.get(nodeId);
+        if (entry) {
+          refreshNodeView(entry.el, entry.data);
+          this.renderEdges();
+        }
+      },
+      (closedId) => {
+        if (closedId) {
+          this.nodes.get(closedId)?.el.classList.remove('is-editing');
+        }
+      }
+    );
 
     this.codeEditorPanel = new CodeEditorPanel(
       workspace,
@@ -245,18 +294,106 @@ export class FlowchartCanvas {
     this.restoreSnapshot(next);
   }
 
-  public exportProject(projectName = 'progetto'): void {
-    void saveProjectFileWithPicker(
+  private activeFileHandle: ProjectFileHandle | null = null;
+  private isImportedFromDisk = false;
+
+  public getProjectId(): string {
+    return this.projectId;
+  }
+
+  public hasImportedFile(): boolean {
+    return this.isImportedFromDisk;
+  }
+
+  public async saveCurrentProject(projectName = 'progetto'): Promise<void> {
+    if (!this.isImportedFromDisk) return;
+    if (this.activeFileHandle) {
+      await saveProjectToHandle(
+        this.activeFileHandle,
+        this.getViewport(),
+        this.getNodes(),
+        this.edges,
+        projectName,
+        this.projectId
+      );
+      return;
+    }
+    const handle = await saveProjectFileWithPicker(
       this.getViewport(),
       this.getNodes(),
       this.edges,
-      projectName
+      projectName,
+      this.projectId
     );
+    if (handle) {
+      this.activeFileHandle = handle;
+    }
+  }
+
+  public async exportProject(projectName = 'progetto'): Promise<void> {
+    const handle = await saveProjectFileWithPicker(
+      this.getViewport(),
+      this.getNodes(),
+      this.edges,
+      projectName,
+      this.projectId
+    );
+    if (handle) {
+      this.activeFileHandle = handle;
+      this.isImportedFromDisk = true;
+    }
+  }
+
+  public newProject(): void {
+    this.isRestoringHistory = true;
+    try {
+      this.localAiPanel.close();
+      this.codeEditorPanel.close();
+      this.nodesEl.innerHTML = '';
+      this.nodes.clear();
+      this.edges = [];
+      this.undoStack = [];
+      this.redoStack = [];
+      this.blockCounter = 0;
+      this.edgeCounter = 0;
+      this.activeFileHandle = null;
+      this.isImportedFromDisk = false;
+      this.projectId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `proj-${Date.now()}`;
+
+      this.panX = 0;
+      this.panY = 0;
+      this.zoom = 1;
+      this.renderViewport();
+      this.renderEdges();
+
+      const center = this.getWorkspaceCenter();
+      this.addNode(
+        {
+          id: 'root-user-prompt',
+          type: 'input',
+          title: 'Prompt Utente',
+          x: center.x,
+          y: center.y,
+          deletable: false,
+        },
+        true
+      );
+    } finally {
+      this.isRestoringHistory = false;
+      this.updateHistoryButtons();
+    }
   }
 
   public importProject(): void {
-    openProjectFilePicker(
-      (project) => this.loadProject(project),
+    void openProjectFilePicker(
+      (project, handle) => {
+        this.activeFileHandle = handle;
+        this.isImportedFromDisk = true;
+        this.loadProject(project);
+      },
       (err) => console.error(err)
     );
   }
@@ -265,10 +402,14 @@ export class FlowchartCanvas {
     this.recordHistory();
     this.isRestoringHistory = true;
     try {
+      this.localAiPanel.close();
       this.codeEditorPanel.close();
       this.nodesEl.innerHTML = '';
       this.nodes.clear();
       this.edges = [];
+      if (project.project?.id) {
+        this.projectId = project.project.id;
+      }
 
       this.panX = project.viewport.panX;
       this.panY = project.viewport.panY;
@@ -663,7 +804,9 @@ export class FlowchartCanvas {
       onEdgesChanged: () => this.renderEdges(),
       onRemoveAttachedPort: (nodeId, varId) => {
         this.edges = this.edges.filter(
-          (e) => !(e.targetNodeId === nodeId && e.targetPort === varId)
+          (e) =>
+            !(e.targetNodeId === nodeId && e.targetPort === varId) &&
+            !(e.sourceNodeId === nodeId && e.sourcePort === varId)
         );
         if (this.codeEditorPanel.getActiveNodeId() === nodeId) {
           this.codeEditorPanel.refreshVariables();
@@ -719,6 +862,9 @@ export class FlowchartCanvas {
       return false;
     }
     const before = this.captureSnapshot();
+    if (this.localAiPanel.getActiveNodeId() === id) {
+      this.localAiPanel.close();
+    }
     if (this.codeEditorPanel.getActiveNodeId() === id) {
       this.codeEditorPanel.close();
     }
@@ -729,6 +875,7 @@ export class FlowchartCanvas {
     );
     this.renderEdges();
     this.recordHistory(before);
+    window.dispatchEvent(new CustomEvent('nativagent:models-changed'));
     return true;
   }
 
@@ -777,6 +924,14 @@ export class FlowchartCanvas {
     targetPort = 'in'
   ): FlowEdgeData | null {
     if (sourceNodeId === targetNodeId) return null;
+    const sourceEntry = this.nodes.get(sourceNodeId);
+    const targetEntry = this.nodes.get(targetNodeId);
+    if (
+      targetEntry?.data.type === 'models-list' &&
+      sourceEntry?.data.type !== 'input'
+    ) {
+      return null;
+    }
     const exists = this.edges.some(
       (e) =>
         e.sourceNodeId === sourceNodeId &&
@@ -929,6 +1084,26 @@ export class FlowchartCanvas {
     return manifest.attachTargetType ? [manifest.attachTargetType] : [];
   }
 
+  private findAttachedModelAt(
+    nodeEl: HTMLElement,
+    clientX: number,
+    clientY: number
+  ): string | undefined {
+    const items = nodeEl.querySelectorAll<HTMLElement>('[data-model-id]');
+    for (const item of items) {
+      const r = item.getBoundingClientRect();
+      if (
+        clientX >= r.left &&
+        clientX <= r.right &&
+        clientY >= r.top &&
+        clientY <= r.bottom
+      ) {
+        return item.dataset.modelId;
+      }
+    }
+    return undefined;
+  }
+
   private findNodeOfTypesAt(
     targetTypes: string[],
     clientX: number,
@@ -955,6 +1130,54 @@ export class FlowchartCanvas {
     this.nodes.forEach((entry) => {
       entry.el.classList.remove('is-attach-target');
     });
+  }
+
+  private attachModelToPrompt(targetNodeId: string): void {
+    const targetEntry = this.nodes.get(targetNodeId);
+    if (!targetEntry) return;
+    const before = this.captureSnapshot();
+    const models = (targetEntry.data.models ??= []);
+    if (models.length === 0) {
+      this.edges = this.edges.filter(
+        (e) => !(e.sourceNodeId === targetNodeId && e.sourcePort === 'out')
+      );
+    }
+    const nextIdx = models.length + 1;
+    models.push({
+      id: `model-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: `Modello ${nextIdx}`,
+    });
+    refreshNodeView(targetEntry.el, targetEntry.data);
+    this.renderEdges();
+    this.recordHistory(before);
+    window.dispatchEvent(new CustomEvent('nativagent:models-changed'));
+  }
+
+  private attachSubModelToPrompt(targetNodeId: string, modelId?: string): void {
+    const targetEntry = this.nodes.get(targetNodeId);
+    if (!targetEntry) return;
+    const models = targetEntry.data.models ?? [];
+    if (models.length === 0) return;
+
+    const targetModel =
+      (modelId ? models.find((m) => m.id === modelId) : undefined) ??
+      models[models.length - 1];
+    if (!targetModel) return;
+
+    const before = this.captureSnapshot();
+    if (!targetModel.subModels) {
+      targetModel.subModels = [];
+    }
+
+    const nextSubIdx = targetModel.subModels.length + 1;
+    targetModel.subModels.push({
+      id: `model-sub-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: `Variante ${nextSubIdx}`,
+    });
+    refreshNodeView(targetEntry.el, targetEntry.data);
+    this.renderEdges();
+    this.recordHistory(before);
+    window.dispatchEvent(new CustomEvent('nativagent:models-changed'));
   }
 
   private attachVariableToTarget(
@@ -1017,7 +1240,13 @@ export class FlowchartCanvas {
     if (!entry) return;
     this.nodes.forEach((n) => n.el.classList.remove('is-editing'));
     entry.el.classList.add('is-editing');
-    this.codeEditorPanel.open(entry.data);
+    if (entry.data.type === 'local-ai') {
+      this.codeEditorPanel.close();
+      this.localAiPanel.open(entry.data);
+    } else {
+      this.localAiPanel.close();
+      this.codeEditorPanel.open(entry.data);
+    }
   }
 
   private enableNodeDrag(

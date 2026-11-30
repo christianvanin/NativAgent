@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Chat</title>
+  </head>
+  <body>
+    <div id="app" class="chat-app-shell">
+      <header class="top-bar chat-top-bar" data-tauri-drag-region>
+        <div class="top-bar__left" data-tauri-drag-region>
+          <div class="top-bar__brand" data-tauri-drag-region>
+            <span class="top-bar__title" data-tauri-drag-region>AI Chat</span>
+          </div>
+        </div>
+        <div class="top-bar__right" data-tauri-drag-region>
+          <div class="window-controls" id="window-controls" aria-label="Controlli finestra">
+            <button type="button" class="window-btn window-btn--minimize" id="win-minimize" title="Riduci a icona" aria-label="Riduci a icona">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button type="button" class="window-btn window-btn--maximize" id="win-maximize" title="Ingrandisci" aria-label="Ingrandisci">
+              <svg class="icon-maximize" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="3" y="3" width="10" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.35" />
+              </svg>
+              <svg class="icon-restore" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button type="button" class="window-btn window-btn--close" id="win-close" title="Chiudi" aria-label="Chiudi">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+      <main id="chat-mount" class="chat-mount"></main>
+    </div>
+    <script type="module" src="/src/chatMain.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "id": "local-ai",
+  "name": "AI Locale",
+  "version": "1.0.0",
+  "author": "NativAgent Core",
+  "description": "Installa ed esegue localmente un modello AI da Hugging Face tramite il server nativo Ollama.",
+  "category": "ai",
+  "showInPalette": true,
+  "ports": {
+    "in": true,
+    "out": true
+  },
+  "width": 280
+}

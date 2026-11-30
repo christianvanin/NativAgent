@@ -15,18 +15,56 @@
             <span class="top-bar__title" data-tauri-drag-region>NativAgent</span>
           </div>
           <div class="top-bar__group" id="toolbar-left" data-tauri-drag-region>
+            <button type="button" class="top-bar-action-btn" id="btn-new-project" title="Nuovo progetto">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="12" y1="18" x2="12" y2="12"/>
+                <line x1="9" y1="15" x2="15" y2="15"/>
+              </svg>
+              <span>Nuovo</span>
+            </button>
             <button type="button" class="top-bar-action-btn" id="btn-import-project" title="Importa progetto (.nagent)">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M8 2.5v7.5M5 7l3 3 3-3M2.5 11.5v1.25c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
               </svg>
               <span>Importa</span>
             </button>
-            <button type="button" class="top-bar-action-btn" id="btn-export-project" title="Esporta progetto (.nagent)">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M8 10V2.5M5 5.5 8 2.5l3 3M2.5 11.5v1.25c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span>Esporta</span>
-            </button>
+            <div class="run-dropdown" id="save-dropdown">
+              <button type="button" class="top-bar-action-btn" id="btn-save-menu" title="Salva o esporta progetto" aria-haspopup="menu" aria-expanded="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
+                  <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/>
+                  <path d="M7 3v4a1 1 0 0 0 1 1h7"/>
+                </svg>
+                <span>Salva</span>
+              </button>
+              <div class="run-dropdown__menu run-dropdown__menu--left" id="save-mode-menu" role="menu" aria-label="Opzioni di salvataggio">
+                <button type="button" class="run-dropdown__item" id="btn-save-existing" role="menuitem" disabled>
+                  <span class="run-dropdown__icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/>
+                      <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/>
+                      <path d="M7 3v4a1 1 0 0 0 1 1h7"/>
+                    </svg>
+                  </span>
+                  <span class="run-dropdown__title">Salva</span>
+                  <span class="run-dropdown__shortcut">Ctrl+S</span>
+                </button>
+                <button type="button" class="run-dropdown__item" id="btn-export-project" role="menuitem">
+                  <span class="run-dropdown__icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                      <polyline points="17 8 12 3 7 8"/>
+                      <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                  </span>
+                  <span class="run-dropdown__title">Esporta</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="top-bar__group" id="toolbar-center" data-tauri-drag-region></div>
@@ -47,20 +85,58 @@
             </button>
           </div>
           <div class="execution-controls" aria-label="Esecuzione e compilazione">
-            <button type="button" class="exec-btn exec-btn--run" id="btn-run-workflow" title="Esegui workflow in sandbox">
-              <svg class="icon-play" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M4.5 3.25a.6.6 0 0 1 .9-.52l8 4.75a.6.6 0 0 1 0 1.04l-8 4.75a.6.6 0 0 1-.9-.52V3.25Z"/>
+            <button type="button" class="exec-btn" id="btn-toggle-chat" title="Apri Chat AI">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
               </svg>
-              <svg class="icon-stop" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/>
-              </svg>
-              <span class="exec-btn__label">Esegui</span>
+              <span>Chat</span>
             </button>
             <button type="button" class="exec-btn exec-btn--compile" id="btn-compile-workflow" title="Compila workflow">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M9.75 2.75 13.25 6.25l-1.5 1.5-3.5-3.5 1.5-1.5ZM7.25 5.25l3.5 3.5-5.5 5.5H2.75v-2.5l4.5-6.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9"/>
+                <path d="m18 15 4-4"/>
+                <path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/>
               </svg>
               <span>Compila</span>
+            </button>
+            <div class="run-dropdown" id="run-dropdown">
+              <button type="button" class="exec-btn exec-btn--run" id="btn-run-workflow" title="Scegli modalità di esecuzione" aria-haspopup="menu" aria-expanded="false">
+                <svg class="icon-play" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3"/>
+                </svg>
+                <svg class="icon-stop" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/>
+                </svg>
+                <span class="exec-btn__label">Esegui</span>
+              </button>
+              <div class="run-dropdown__menu" id="run-mode-menu" role="menu" aria-label="Modalità di esecuzione">
+                <button type="button" class="run-dropdown__item" id="btn-run-continuous" role="menuitem">
+                  <span class="run-dropdown__icon run-dropdown__icon--continuous" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                      <path d="M5 3.5l7.5 4.5L5 12.5V3.5Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                  <span class="run-dropdown__title">Continua</span>
+                  <span class="run-dropdown__shortcut">Auto</span>
+                </button>
+                <button type="button" class="run-dropdown__item" id="btn-run-step" role="menuitem">
+                  <span class="run-dropdown__icon run-dropdown__icon--step" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                      <path d="M3.5 4v8l6-4-6-4Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>
+                      <path d="M12 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="run-dropdown__title">Step-by-step</span>
+                  <span class="run-dropdown__shortcut">F10</span>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="exec-btn exec-btn--step" id="btn-next-step" title="Passa al prossimo step (F10)" hidden>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3.5 4v8l6-4-6-4Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/>
+                <path d="M12 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              <span>Prossimo step</span>
             </button>
           </div>
           <span class="top-bar__divider" aria-hidden="true"></span>

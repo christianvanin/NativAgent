@@ -12,6 +12,17 @@ export interface AttachedVariable {
 export type VariableScope = 'local' | 'global';
 export type VariableMutability = 'dynamic' | 'static';
 
+export interface SubModelBranchItem {
+  id: string;
+  name: string;
+}
+
+export interface ModelBranchItem {
+  id: string;
+  name: string;
+  subModels?: SubModelBranchItem[];
+}
+
 export interface FlowNodeData {
   id: string;
   type: FlowNodeType;
@@ -24,7 +35,11 @@ export interface FlowNodeData {
   variableMutability?: VariableMutability;
   variableValue?: string;
   attachedVariables?: AttachedVariable[];
+  models?: ModelBranchItem[];
   code?: string;
+  hfModelUrl?: string;
+  localModelName?: string;
+  localModelDisplayName?: string;
   deletable?: boolean;
 }
 

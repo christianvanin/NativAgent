@@ -1,0 +1,14 @@
+{
+  "id": "json-forge",
+  "name": "JSON Forge",
+  "version": "1.0.0",
+  "author": "NativAgent Core",
+  "description": "Combina più variabili e input in un unico oggetto JSON in uscita.",
+  "category": "data",
+  "showInPalette": true,
+  "ports": {
+    "in": true,
+    "out": true
+  },
+  "width": 250
+}

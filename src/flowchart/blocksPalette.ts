@@ -24,6 +24,14 @@ const BLOCK_ICONS: Record<string, string> = {
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3.5 7 12.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   variable:
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.25 3C4.01 3 3.5 3.67 3.5 4.75v2c0 .65-.45 1.25-1.25 1.25.8 0 1.25.6 1.25 1.25v2c0 1.08.51 1.75 1.75 1.75M10.75 3c1.24 0 1.75.67 1.75 1.75v2c0 .65.45 1.25 1.25 1.25-.8 0-1.25.6-1.25 1.25v2c0 1.08-.51 1.75-1.75 1.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  'local-ai':
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>',
+  'json-forge':
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 2.5C4.2 2.5 3.7 3.2 3.7 4.3v2.1c0 .7-.4 1.3-1.2 1.6.8.3 1.2.9 1.2 1.6v2.1c0 1.1.5 1.8 1.8 1.8M10.5 2.5c1.3 0 1.8.7 1.8 1.8v2.1c0 .7.4 1.3 1.2 1.6-.8.3-1.2.9-1.2 1.6v2.1c0 1.1-.5 1.8-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/></svg>',
+  text:
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4h10M8 4v8.5M5.5 12.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  'models-list':
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4.5h10M3 8h7M3 11.5h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="12.5" cy="8" r="1.5" fill="currentColor"/></svg>',
 };
 
 const DEFAULT_BLOCK_ICON =

@@ -1,7 +1,7 @@
 /* Barra superiore stile VS Code Dark Modern */
 .top-bar {
   position: relative;
-  z-index: 10;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -55,27 +55,27 @@
 .top-bar-action-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--border-default);
-  border-radius: 5px;
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  gap: 7px;
+  height: 28px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ca3af;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .top-bar-action-btn:hover {
-  background: var(--bg-surface-hover);
-  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e5e7eb;
 }
 
 .top-bar-action-btn:active {
-  background: var(--bg-input);
+  background: rgba(255, 255, 255, 0.11);
 }
 
 /* Frecce Annulla / Ripristina + separatore verticale */
@@ -114,7 +114,7 @@
   cursor: default;
 }
 
-/* Pulsanti Esegui e Compila affianco alle frecce */
+/* Pulsanti Esegui e Compila puliti senza bordi */
 .execution-controls {
   display: inline-flex;
   align-items: center;
@@ -125,33 +125,39 @@
 .exec-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--border-default);
-  border-radius: 5px;
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  gap: 7px;
+  height: 28px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ca3af;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .exec-btn:hover {
-  background: var(--bg-surface-hover);
-  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.exec-btn--compile {
+  color: #9ca3af;
+}
+
+.exec-btn--compile:hover {
+  color: #e5e7eb;
 }
 
 .exec-btn--run {
-  border-color: rgba(78, 201, 176, 0.35);
-  color: #4ec9b0;
+  color: #00d084;
 }
 
 .exec-btn--run:hover {
-  background: rgba(78, 201, 176, 0.14);
-  border-color: #4ec9b0;
+  background: rgba(0, 208, 132, 0.12);
+  color: #34e0a1;
 }
 
 .exec-btn--run .icon-stop {
@@ -159,9 +165,12 @@
 }
 
 .exec-btn--run.is-running {
-  border-color: rgba(241, 76, 76, 0.45);
   background: rgba(241, 76, 76, 0.14);
   color: #f48771;
+}
+
+.exec-btn--run.is-running:hover {
+  background: rgba(241, 76, 76, 0.22);
 }
 
 .exec-btn--run.is-running .icon-play {
@@ -170,6 +179,109 @@
 
 .exec-btn--run.is-running .icon-stop {
   display: block;
+}
+
+.exec-btn--step {
+  color: #3794ff;
+}
+
+.exec-btn--step:hover:not(:disabled) {
+  background: rgba(55, 148, 255, 0.14);
+  color: #6cb6ff;
+}
+
+.exec-btn--step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.exec-btn--step[hidden] {
+  display: none;
+}
+
+/* Menu a tendina modalità esecuzione */
+.run-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.run-dropdown__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 210px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: #1f1f21;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+}
+
+.run-dropdown.is-open .run-dropdown__menu {
+  display: flex;
+}
+
+.run-dropdown__menu--left {
+  left: 0;
+  right: auto;
+}
+
+.run-dropdown__item:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.run-dropdown__item:disabled:hover {
+  background: transparent;
+}
+
+.run-dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #f0f0f0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.run-dropdown__item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.run-dropdown__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #e4e4e7;
+}
+
+.run-dropdown__title {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #f0f0f0;
+  white-space: nowrap;
+}
+
+.run-dropdown__shortcut {
+  font-size: 12px;
+  font-weight: 500;
+  color: #8e8e93;
+  margin-left: 12px;
 }
 
 .exec-btn--compile {

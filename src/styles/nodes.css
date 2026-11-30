@@ -702,3 +702,264 @@
   transform: translateY(-50%) scale(1.25);
   background: var(--accent-bright);
 }
+
+/* Blocco AI Locale */
+.flow-node__body--local-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px 12px;
+}
+
+.local-ai-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.local-ai-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.local-ai-url-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  outline: none;
+  user-select: text;
+  transition: background-color 0.12s ease;
+}
+
+.local-ai-url-input:focus {
+  background: var(--bg-surface-elevated);
+}
+
+.local-ai-url-input::placeholder {
+  color: var(--text-muted);
+}
+
+.local-ai-install-btn {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(0, 120, 212, 0.25);
+  color: #e5f1ff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.local-ai-install-btn:hover:not(:disabled) {
+  background: rgba(0, 120, 212, 0.42);
+}
+
+.local-ai-install-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.local-ai-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.local-ai-progress__fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #3794ff, #00d084);
+  transition: width 0.15s ease;
+}
+
+.local-ai-status {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  word-break: break-word;
+}
+
+.local-ai-status[data-state='ready'] {
+  color: #34e0a1;
+}
+
+.local-ai-status[data-state='installing'] {
+  color: #6cb6ff;
+}
+
+.local-ai-status[data-state='error'] {
+  color: #f48771;
+}
+
+.local-ai-summary {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: #34e0a1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.35;
+  word-break: break-word;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.local-ai-summary:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.local-ai-summary.is-empty {
+  color: var(--text-muted);
+  font-family: inherit;
+}
+
+/* Blocco JSON Forge */
+.flow-node__body--json-forge {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px 12px;
+}
+
+.json-forge-preview {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: #4ec9b0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.json-forge-preview.is-empty {
+  color: var(--text-muted);
+}
+
+/* Blocco Models List */
+.flow-node__body--models-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.models-list-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.models-list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 6px;
+  background: var(--bg-input);
+}
+
+.models-list-row__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.models-list-row__input::placeholder {
+  color: var(--text-muted);
+}
+
+.models-list-row__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.models-list-row__remove:hover {
+  background: rgba(241, 76, 76, 0.16);
+  color: #f48771;
+}
+
+.models-list-row .flow-node__port--out {
+  right: -18px;
+}
+
+.models-list-add-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(55, 148, 255, 0.14);
+  color: #6cb6ff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.models-list-add-btn:hover {
+  background: rgba(55, 148, 255, 0.24);
+}
+
+/* Modelli agganciati sotto Prompt Utente */
+.models-attached-item {
+  border-color: #293e59;
+  background: #18212d;
+  padding: 6px 14px 6px 10px;
+}
+
+.models-attached-item.has-submodels {
+  padding-right: 10px;
+}
+
+.models-attached-item .flow-node__port--out {
+  right: -6px;
+  border-color: #293e59;
+}
+
+.models-attached-subitem {
+  width: calc(100% - 14px);
+  margin-left: 14px;
+  background: #141b25;
+  border-color: #24364d;
+}
+
+.models-attached-subitem .flow-node__port--out {
+  right: -6px;
+}

@@ -8,6 +8,8 @@ const GO_LOGO_SVG =
  */
 export class CodeEditorPanel {
   private panelEl: HTMLElement;
+  private goBadgeEl: HTMLElement;
+  private titleEl: HTMLElement;
   private varsEl: HTMLElement;
   private textareaEl: HTMLTextAreaElement;
   private activeNode: FlowNodeData | null = null;
@@ -34,7 +36,13 @@ export class CodeEditorPanel {
 
     const titleGroup = document.createElement('div');
     titleGroup.className = 'code-editor-panel__title-group';
-    titleGroup.innerHTML = `<span class="code-editor-panel__go">${GO_LOGO_SVG}</span><span class="code-editor-panel__title">Code Executor</span>`;
+    this.goBadgeEl = document.createElement('span');
+    this.goBadgeEl.className = 'code-editor-panel__go';
+    this.goBadgeEl.innerHTML = GO_LOGO_SVG;
+    this.titleEl = document.createElement('span');
+    this.titleEl.className = 'code-editor-panel__title';
+    this.titleEl.textContent = 'Code Executor';
+    titleGroup.append(this.goBadgeEl, this.titleEl);
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -86,6 +94,12 @@ export class CodeEditorPanel {
 
   public open(nodeData: FlowNodeData): void {
     this.activeNode = nodeData;
+    const isText = nodeData.type === 'text';
+    this.goBadgeEl.hidden = isText;
+    this.titleEl.textContent = isText ? 'Testo' : 'Code Executor';
+    this.textareaEl.placeholder = isText
+      ? 'Scrivi il tuo testo qui... (usa {{variabile}} per inserire variabili)'
+      : '// Scrivi il tuo codice Go qui...';
     this.textareaEl.value = nodeData.code ?? '';
     this.refreshVariables();
     this.panelEl.classList.add('is-open');
@@ -122,14 +136,15 @@ export class CodeEditorPanel {
     chip.textContent = isGlobal ? `@${name}` : name;
     chip.title = `${badge} — Clicca per inserire ${name} nel codice`;
     chip.addEventListener('click', () => {
+      const insertText = this.activeNode?.type === 'text' ? `{{${name}}}` : name;
       const start = this.textareaEl.selectionStart;
       const end = this.textareaEl.selectionEnd;
       this.textareaEl.value =
         this.textareaEl.value.slice(0, start) +
-        name +
+        insertText +
         this.textareaEl.value.slice(end);
       this.textareaEl.selectionStart = this.textareaEl.selectionEnd =
-        start + name.length;
+        start + insertText.length;
       this.textareaEl.focus();
       if (this.activeNode) {
         this.activeNode.code = this.textareaEl.value;

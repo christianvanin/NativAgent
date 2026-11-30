@@ -5,7 +5,8 @@ import type { BlockRenderContext } from './types';
  */
 export function attachVariablesContainer(
   ctx: BlockRenderContext,
-  forceGlobal = false
+  forceGlobal = false,
+  onChange?: () => void
 ): void {
   const attachedListEl = document.createElement('div');
   attachedListEl.className = 'code-attached-vars';
@@ -61,6 +62,7 @@ export function attachVariablesContainer(
         if (inPort) {
           inPort.title = `Input ${variable.name || 'variabile'} (${variable.scope}, ${variable.mutability})`;
         }
+        onChange?.();
       });
 
       const removeBtn = document.createElement('button');
@@ -73,6 +75,7 @@ export function attachVariablesContainer(
         vars.splice(index, 1);
         ctx.onRemoveAttachedPort(ctx.nodeData.id, variable.id);
         render();
+        onChange?.();
         ctx.onEdgesChanged();
       });
 

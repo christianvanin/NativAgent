@@ -1,4 +1,8 @@
 import {
+  attachModelsContainer,
+  refreshAttachedModelsView,
+} from './attachedModels';
+import {
   attachVariablesContainer,
   refreshAttachedVariablesView,
 } from './attachedVariables';
@@ -22,11 +26,14 @@ export const NATIVE_BLOCKS: RegisteredBlock[] = [
     },
     renderBody(ctx) {
       ctx.nodeData.attachedVariables ??= [];
+      ctx.nodeData.models ??= [];
       attachVariablesContainer(ctx, true);
+      attachModelsContainer(ctx);
       return null;
     },
     onRefresh(nodeEl) {
       refreshAttachedVariablesView(nodeEl);
+      refreshAttachedModelsView(nodeEl);
     },
   },
   {

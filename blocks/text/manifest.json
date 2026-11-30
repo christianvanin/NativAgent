@@ -1,0 +1,14 @@
+{
+  "id": "text",
+  "name": "Testo",
+  "version": "1.0.0",
+  "author": "NativAgent Core",
+  "description": "Definisce un blocco di testo con supporto opzionale a variabili {{nome}}.",
+  "category": "data",
+  "showInPalette": true,
+  "ports": {
+    "in": true,
+    "out": true
+  },
+  "width": 260
+}

@@ -1,4 +1,5 @@
 mod go_runtime;
+mod ollama_runtime;
 mod os_terminal;
 
 use serde::Serialize;
@@ -6,7 +7,7 @@ use serde_json::Value;
 use std::fs;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +125,115 @@ async fn run_go_sandbox(
     .map_err(|e| format!("Errore task sandbox Go: {e}"))?
 }
 
+#[tauri::command]
+async fn ensure_ollama_runtime(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        ollama_runtime::ensure_ollama_installed(&app).map(|p| p.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("Errore task installazione Ollama: {e}"))?
+}
+
+#[tauri::command]
+async fn list_hf_quantizations(
+    hf_url: String,
+) -> Result<Vec<ollama_runtime::HfQuantOption>, String> {
+    tauri::async_runtime::spawn_blocking(move || ollama_runtime::list_hf_quantizations(&hf_url))
+        .await
+        .map_err(|e| format!("Errore lettura quantizzazioni HF: {e}"))?
+}
+
+#[tauri::command]
+async fn install_hf_model(
+    app: AppHandle,
+    hf_url: String,
+    node_id: String,
+    project_id: Option<String>,
+) -> Result<ollama_runtime::LocalAiInstallResult, String> {
+    let pid = project_id.unwrap_or_else(|| "default-project".to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        ollama_runtime::install_hf_model(&app, &hf_url, &node_id, &pid)
+    })
+    .await
+    .map_err(|e| format!("Errore task download modello HF: {e}"))?
+}
+
+#[tauri::command]
+async fn list_local_models(
+    app: AppHandle,
+    project_id: Option<String>,
+) -> Result<Vec<String>, String> {
+    let pid = project_id.unwrap_or_else(|| "default-project".to_string());
+    tauri::async_runtime::spawn_blocking(move || ollama_runtime::list_installed_models(&app, &pid))
+        .await
+        .map_err(|e| format!("Errore lista modelli locali: {e}"))?
+}
+
+#[tauri::command]
+async fn check_local_model_status(
+    app: AppHandle,
+    model_name: String,
+    project_id: Option<String>,
+) -> Result<bool, String> {
+    let pid = project_id.unwrap_or_else(|| "default-project".to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        ollama_runtime::check_model_installed(&app, &model_name, &pid)
+    })
+    .await
+    .map_err(|e| format!("Errore verifica modello locale: {e}"))?
+}
+
+#[tauri::command]
+async fn check_model_thinking_support(
+    app: AppHandle,
+    model_name: String,
+    project_id: Option<String>,
+) -> Result<bool, String> {
+    let pid = project_id.unwrap_or_else(|| "default-project".to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        ollama_runtime::check_model_supports_thinking(&app, &model_name, &pid)
+    })
+    .await
+    .map_err(|e| format!("Errore verifica thinking modello: {e}"))?
+}
+
+#[tauri::command]
+async fn run_local_ai_inference(
+    app: AppHandle,
+    model_name: String,
+    prompt: String,
+    think: Option<bool>,
+    project_id: Option<String>,
+) -> Result<String, String> {
+    let pid = project_id.unwrap_or_else(|| "default-project".to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        ollama_runtime::run_inference(&app, &model_name, &prompt, think, &pid)
+    })
+    .await
+    .map_err(|e| format!("Errore inferenza AI locale: {e}"))?
+}
+
+#[tauri::command]
+async fn open_chat_window(app: AppHandle) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("chat") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    WebviewWindowBuilder::new(&app, "chat", WebviewUrl::App("chat.html".into()))
+        .title("NativAgent Chat")
+        .inner_size(940.0, 680.0)
+        .min_inner_size(640.0, 480.0)
+        .decorations(false)
+        .center()
+        .build()
+        .map_err(|e| format!("Impossibile aprire la finestra Chat: {e}"))?;
+
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -137,11 +247,24 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ensure_go_runtime,
             run_go_sandbox,
+            ensure_ollama_runtime,
+            list_hf_quantizations,
+            install_hf_model,
+            list_local_models,
+            check_local_model_status,
+            check_model_thinking_support,
+            run_local_ai_inference,
+            open_chat_window,
             os_terminal::open_os_terminal,
             os_terminal::poll_os_terminal_prompt,
             os_terminal::append_os_terminal_log,
             os_terminal::finish_os_terminal_session
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                ollama_runtime::shutdown_ollama_server();
+            }
+        });
 }

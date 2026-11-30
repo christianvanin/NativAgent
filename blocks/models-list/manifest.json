@@ -1,0 +1,15 @@
+{
+  "id": "models-list",
+  "name": "Models List",
+  "version": "1.0.0",
+  "author": "NativAgent Core",
+  "description": "Definisce una lista di modelli selezionabili nella Chat, ciascuno con la propria uscita.",
+  "category": "ai",
+  "showInPalette": true,
+  "ports": {
+    "in": true,
+    "out": false
+  },
+  "width": 250,
+  "attachTargetTypes": ["input"]
+}
