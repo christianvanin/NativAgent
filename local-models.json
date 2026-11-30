@@ -1,0 +1,9 @@
+{
+  "models": [
+    {
+      "name": "Qwen 3.5 0.8B Unloop",
+      "url": "https://huggingface.co/occ-ai/Qwen3.5-0.8B-Unloop-GGUF",
+      "description": "Modello leggero e veloce per test locali (GGUF)"
+    }
+  ]
+}
