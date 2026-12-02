@@ -29,6 +29,81 @@
   border-color: var(--accent-bright);
 }
 
+.flow-node.is-focused {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent-soft),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+/* Menu contestuale flottante affianco al nodo selezionato */
+.node-attach-menu {
+  position: absolute;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 196px;
+  padding: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  user-select: none;
+}
+
+.node-attach-menu[hidden] {
+  display: none;
+}
+
+.node-attach-menu__header {
+  padding: 4px 8px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 2px;
+  cursor: grab;
+}
+
+.node-attach-menu__header:active {
+  cursor: grabbing;
+}
+
+.node-attach-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: grab;
+  transition: background-color 0.12s ease;
+}
+
+.node-attach-menu__item:active {
+  cursor: grabbing;
+}
+
+.node-attach-menu__item:hover {
+  background: var(--bg-surface-hover);
+}
+
+.node-attach-menu__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .flow-node.is-editing {
   border-color: var(--accent-bright);
   box-shadow:
@@ -89,19 +164,19 @@
 /* Input (Prompt Utente) e Output: Grigio scuro neutro VS Code */
 .flow-node--input,
 .flow-node--output {
-  background: #252526;
-  border-color: #3c3c3c;
+  background: var(--bg-surface);
+  border-color: var(--border-default);
 }
 
 .flow-node--input:hover,
 .flow-node--input.is-dragging,
 .flow-node--output:hover,
 .flow-node--output.is-dragging {
-  border-color: #5a5a5a;
+  border-color: var(--border-strong);
 }
 
 .flow-node--output .flow-node__port--in {
-  border-color: #252526;
+  border-color: var(--bg-surface);
 }
 
 .flow-node--output .flow-node__port--in:hover,
@@ -111,17 +186,17 @@
 
 /* Code Executor: Grigio scuro VS Code con accento neutro */
 .flow-node--code-executor {
-  background: #252526;
-  border-color: #3c3c3c;
+  background: var(--bg-surface);
+  border-color: var(--border-default);
 }
 
 .flow-node--code-executor:hover,
 .flow-node--code-executor.is-dragging {
-  border-color: #5a5a5a;
+  border-color: var(--border-strong);
 }
 
 .flow-node--code-executor .flow-node__port {
-  border-color: #3c3c3c;
+  border-color: var(--border-default);
 }
 
 .flow-node--code-executor .flow-node__port:hover,
@@ -206,17 +281,17 @@
 
 /* Blocco If: Grigio scuro neutro VS Code con uscite True / False */
 .flow-node--if {
-  background: #252526;
-  border-color: #3c3c3c;
+  background: var(--bg-surface);
+  border-color: var(--border-default);
 }
 
 .flow-node--if:hover,
 .flow-node--if.is-dragging {
-  border-color: #5a5a5a;
+  border-color: var(--border-strong);
 }
 
 .flow-node--if > .flow-node__port--in {
-  border-color: #3c3c3c;
+  border-color: var(--border-default);
 }
 
 .flow-node--if > .flow-node__port--in:hover,
@@ -558,6 +633,34 @@
   border-color: var(--accent);
 }
 
+/* Contenitore verticale condiviso per gli elementi agganciati sotto un nodo */
+.node-attached-stack {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 200px;
+}
+
+.node-attached-stack:not(:has(> :not(.is-empty))) {
+  display: none;
+}
+
+.node-attached-stack::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
 /* Variabili agganciate sotto Code Executor */
 .code-attached-vars {
   position: absolute;
@@ -570,6 +673,18 @@
   width: 200px;
 }
 
+.node-attached-stack > .code-attached-vars {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: 100%;
+}
+
+.node-attached-stack > .code-attached-vars::before {
+  display: none;
+}
+
 .code-attached-vars::before {
   content: '';
   position: absolute;
@@ -579,7 +694,7 @@
   transform: translateX(-50%);
   width: 2px;
   border-radius: 1px;
-  background: #474747;
+  background: var(--border-strong);
 }
 
 .code-attached-vars.is-empty {
@@ -670,8 +785,8 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #e0e0e0;
-  border: 2.5px solid #1e1e1e;
+  background: var(--text-primary);
+  border: 2.5px solid var(--bg-base);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   transition: transform 0.12s ease, background-color 0.12s ease;
 }
@@ -680,7 +795,7 @@
   left: -6px;
   top: 50%;
   transform: translateY(-50%);
-  border-color: #1e1e1e;
+  border-color: var(--bg-base);
   cursor: crosshair;
 }
 
@@ -962,4 +1077,91 @@
 
 .models-attached-subitem .flow-node__port--out {
   right: -6px;
+}
+
+/* Project Path agganciato sotto Prompt Utente */
+.project-path-attached-item {
+  border-color: var(--border-default);
+  background: var(--bg-surface-elevated);
+  padding: 6px 14px 6px 8px;
+}
+
+.project-path-attached-item .flow-node__port--out {
+  right: -6px;
+  border-color: var(--border-default);
+}
+
+.project-path-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.project-path-pick-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+/* Blocco Skill */
+.flow-node--skill {
+  background: var(--bg-surface);
+  border-color: var(--border-default);
+}
+
+.flow-node--skill:hover,
+.flow-node--skill.is-dragging {
+  border-color: var(--border-strong);
+}
+
+.flow-node__body--skill {
+  padding: 6px 12px 12px;
+}
+
+.skill-picker-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.skill-picker-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-elevated);
+}
+
+.skill-picker-btn.is-empty {
+  color: var(--text-muted);
+}
+
+.skill-picker-icon {
+  flex-shrink: 0;
+  color: var(--accent-bright);
+}
+
+.skill-picker-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

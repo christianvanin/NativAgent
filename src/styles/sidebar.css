@@ -6,7 +6,7 @@
   flex-direction: column;
   width: 230px;
   flex-shrink: 0;
-  border-right: 1px solid var(--border-subtle);
+  border-right: none;
   background: var(--bg-sidebar);
   user-select: none;
   overflow: hidden;
@@ -14,7 +14,7 @@
 
 .blocks-panel.is-delete-target {
   background: #2b1616;
-  border-right-color: var(--danger);
+  border-radius: 10px;
 }
 
 .blocks-panel__header {
@@ -76,6 +76,66 @@
   gap: 6px;
   padding: 4px 10px 12px;
   overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.blocks-panel__list::-webkit-scrollbar {
+  display: none;
+}
+
+.blocks-attach-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 10px 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+}
+
+.blocks-attach-section[hidden] {
+  display: none;
+}
+
+.blocks-attach-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.blocks-attach-section__title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blocks-attach-section__list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.blocks-attach-section__item {
+  cursor: pointer;
+}
+
+.blocks-attach-section__plus {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+
+.blocks-attach-section__item:hover .blocks-attach-section__plus {
+  color: var(--accent-bright);
 }
 
 .blocks-panel__empty {
@@ -146,13 +206,13 @@
 }
 
 .blocks-tree__item:hover {
-  background: #2a2d2e;
+  background: var(--bg-surface-elevated);
   border-color: var(--border-default);
 }
 
 .blocks-tree__item:active {
   cursor: grabbing;
-  background: #222324;
+  background: var(--bg-surface);
 }
 
 .blocks-tree__icon {

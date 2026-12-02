@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import './styles/theme.css';
 import './styles/topbar.css';
@@ -19,12 +20,32 @@ const chatView = new ChatView(mountEl, {
   onStopRun: () => {
     void emit('chat:stop-run');
   },
+  onPickProjectPath: () => {
+    void invoke<string | null>('pick_project_folder')
+      .then((selected) => {
+        if (!selected) return;
+        chatView.setProjectPath(true, selected);
+        void emit('chat:set-project-path', { path: selected });
+      })
+      .catch(() => {
+        // Ignore picker errors/cancellations
+      });
+  },
 });
 
 void (async () => {
   await listen<{ models: ChatModelOption[] }>('chat:models-list', (event) => {
     chatView.setModels(event.payload.models ?? []);
   });
+  await listen<{ enabled: boolean; path: string }>(
+    'chat:project-path',
+    (event) => {
+      chatView.setProjectPath(
+        Boolean(event.payload.enabled),
+        event.payload.path ?? ''
+      );
+    }
+  );
   await listen<{ running: boolean }>('chat:running', (event) => {
     chatView.setRunning(event.payload.running);
   });
@@ -34,8 +55,15 @@ void (async () => {
     chatView.setWaitingForPrompt(true);
   });
 
-  await listen<{ statusText: string }>('chat:status', (event) => {
-    chatView.updateRunStatus(event.payload.statusText);
+  await listen<{ statusText: string; nodeTitle?: string }>('chat:status', (event) => {
+    chatView.updateRunStatus(event.payload.statusText, event.payload.nodeTitle);
+  });
+
+  await listen<{ thinking?: string; response?: string }>('chat:stream', (event) => {
+    chatView.updateLiveStream(
+      event.payload.thinking ?? '',
+      event.payload.response ?? ''
+    );
   });
 
   await listen<{ output: string }>('chat:output', (event) => {

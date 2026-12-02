@@ -107,10 +107,31 @@ function broadcastChatModels(): void {
   void emit('chat:models-list', { models: getActiveChatModels() });
 }
 
+function getActiveProjectPathState(): { enabled: boolean; path: string } {
+  const nodes = flowchartCanvas.getNodes();
+  const promptNode =
+    nodes.find((n) => n.id === 'root-user-prompt') ??
+    nodes.find((n) => n.type === 'input');
+  return {
+    enabled: Boolean(promptNode?.projectPathEnabled),
+    path: promptNode?.projectPath ?? '',
+  };
+}
+
+function broadcastProjectPath(): void {
+  void emit('chat:project-path', getActiveProjectPathState());
+}
+
 window.addEventListener('nativagent:models-changed', broadcastChatModels);
+window.addEventListener('nativagent:project-path-changed', broadcastProjectPath);
 
 void listen('chat:ready', () => {
   broadcastChatModels();
+  broadcastProjectPath();
+});
+
+void listen<{ path: string }>('chat:set-project-path', (event) => {
+  flowchartCanvas.setPromptProjectPath(event.payload.path ?? '');
 });
 
 void listen<{ prompt: string; modelId?: string }>(
@@ -206,8 +227,30 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+let toastTimer: number | null = null;
+function showToastNotice(message: string): void {
+  let toast = document.getElementById('app-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'app-toast';
+    toast.className = 'app-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  if (toastTimer !== null) {
+    window.clearTimeout(toastTimer);
+  }
+  toastTimer = window.setTimeout(() => {
+    toast?.classList.remove('is-visible');
+    toastTimer = null;
+  }, 2400);
+}
+
 compileBtn?.addEventListener('click', () => {
-  console.info('Compilazione: funzione predisposta, in attesa di configurazione.');
+  showToastNotice('Tasto work in progress');
 });
 
 // Controllo e installazione automatica di Go nei dati dell'app all'avvio

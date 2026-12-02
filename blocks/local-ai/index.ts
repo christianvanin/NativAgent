@@ -35,6 +35,20 @@ const localAiBlock: BlockExtension = {
     ctx.nodeData.localModelName ??= '';
     ctx.nodeData.attachedVariables ??= [];
 
+    if (
+      !ctx.nodeData.attachedVariables.some(
+        (v) => v.id === 'var-skill' || v.name === 'skill'
+      )
+    ) {
+      ctx.nodeData.attachedVariables.push({
+        id: 'var-skill',
+        name: 'skill',
+        scope: 'local',
+        mutability: 'dynamic',
+        value: '',
+      });
+    }
+
     const bodyEl = document.createElement('div');
     bodyEl.className = 'flow-node__body flow-node__body--local-ai';
 

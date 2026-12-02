@@ -35,7 +35,21 @@ class BlockRegistry {
   }
 
   public getPaletteBlocks(): RegisteredBlock[] {
-    return this.getAll().filter((b) => b.manifest.showInPalette !== false);
+    return this.getAll().filter(
+      (b) => b.manifest.showInPalette !== false && !b.manifest.attachOnly
+    );
+  }
+
+  public getAttachableBlocksFor(targetType: string): RegisteredBlock[] {
+    return this.getAll().filter((b) => {
+      if (b.manifest.showInPalette === false) return false;
+      const targets = b.manifest.attachTargetTypes?.length
+        ? b.manifest.attachTargetTypes
+        : b.manifest.attachTargetType
+          ? [b.manifest.attachTargetType]
+          : [];
+      return targets.includes(targetType);
+    });
   }
 }
 

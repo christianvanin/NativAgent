@@ -133,6 +133,10 @@ export class LocalAiPanel {
     this.getProjectId = getProjectId;
     this.onModelChange = onModelChange;
     this.onCloseCallback = onClose;
+    this.remoteModels = ((fallbackCatalog as CatalogJson).models ?? []).filter(
+      (m) => Boolean(m?.url)
+    );
+    void this.refreshInstalledOnly();
 
     this.panelEl = document.createElement('aside');
     this.panelEl.className = 'code-editor-panel local-ai-panel';
@@ -205,22 +209,26 @@ export class LocalAiPanel {
     this.quantMenuEl.addEventListener('wheel', (e) => e.stopPropagation());
     document.body.appendChild(this.quantMenuEl);
 
-    document.addEventListener('pointerdown', (e) => {
-      const target = e.target as HTMLElement | null;
-      if (target && !this.quantMenuEl.contains(target)) {
-        this.hideQuantMenu();
-      }
-      if (!this.isOpen()) return;
-      if (!target) return;
-      if (
-        this.panelEl.contains(target) ||
-        this.quantMenuEl.contains(target) ||
-        target.closest('.flow-node')
-      ) {
-        return;
-      }
-      this.close();
-    });
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && !this.quantMenuEl.contains(target)) {
+          this.hideQuantMenu();
+        }
+        if (!this.isOpen()) return;
+        if (!target) return;
+        if (
+          this.panelEl.contains(target) ||
+          this.quantMenuEl.contains(target) ||
+          target.closest('.flow-node')
+        ) {
+          return;
+        }
+        this.close();
+      },
+      true
+    );
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (!this.quantMenuEl.hidden) {
@@ -280,19 +288,31 @@ export class LocalAiPanel {
     this.progressFillEl.style.width = `${Math.max(0, Math.min(100, percent))}%`;
   }
 
-  private async refreshCatalogAndInstalled(): Promise<void> {
+  private async refreshInstalledOnly(): Promise<void> {
     try {
       const projectId = this.getProjectId();
-      const [remote, installed] = await Promise.all([
-        this.fetchGithubCatalog(),
-        invoke<string[]>('list_local_models', { projectId }).catch(
-          () => [] as string[]
-        ),
-      ]);
-      this.remoteModels = remote;
+      const installed = await invoke<string[]>('list_local_models', {
+        projectId,
+      }).catch(() => [] as string[]);
       this.installedTags = installed;
-    } finally {
-      this.renderList();
+      if (this.isOpen()) {
+        this.renderList();
+      }
+    } catch {
+      // Ignore pre-fetch errors
+    }
+  }
+
+  private async refreshCatalogAndInstalled(): Promise<void> {
+    void this.refreshInstalledOnly();
+    try {
+      const remote = await this.fetchGithubCatalog();
+      this.remoteModels = remote;
+      if (this.isOpen()) {
+        this.renderList();
+      }
+    } catch {
+      // Fallback catalog already loaded
     }
   }
 
@@ -449,19 +469,22 @@ export class LocalAiPanel {
     }
   }
 
-  private async selectInstalledModel(
+  private selectInstalledModel(
     entry: CatalogModelEntry,
     installedTag: string
-  ): Promise<void> {
+  ): void {
     if (!this.activeNode) return;
     const targetNode = this.activeNode;
     targetNode.hfModelUrl = entry.url;
     targetNode.localModelName = installedTag;
     targetNode.localModelDisplayName = entry.name;
-    await this.syncThinkingVariable(targetNode, installedTag);
     this.onModelChange(targetNode.id);
     this.setBanner('ready', `Selezionato: ${installedTag}`, 100);
     this.renderList();
+
+    void this.syncThinkingVariable(targetNode, installedTag).then(() => {
+      this.onModelChange(targetNode.id);
+    });
   }
 
   private hideQuantMenu(): void {

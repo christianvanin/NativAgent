@@ -4,6 +4,8 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
   background-color: var(--bg-base);
   cursor: grab;
   user-select: none;

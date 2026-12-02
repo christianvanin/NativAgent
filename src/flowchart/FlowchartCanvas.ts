@@ -1,5 +1,10 @@
 import { blockRegistry } from './blockRegistry';
-import { BlocksPalette } from './blocksPalette';
+import {
+  BlocksPalette,
+  createBlockPreviewNode,
+  DRAG_GRIP_SVG,
+  getBlockIconSvg,
+} from './blocksPalette';
 import { CodeEditorPanel } from './codeEditorPanel';
 import { LocalAiPanel } from './localAiPanel';
 import { renderEdgesSvg, type PendingConnection } from './edgeRenderer';
@@ -13,7 +18,12 @@ import {
   type ProjectFileHandle,
   type ProjectFileSchema,
 } from './projectFile';
-import type { FlowEdgeData, FlowNodeData, ViewportState } from './types';
+import type {
+  FlowEdgeData,
+  FlowNodeData,
+  RegisteredBlock,
+  ViewportState,
+} from './types';
 
 const MINOR_GRID = 24;
 const MAJOR_GRID = 120;
@@ -47,6 +57,9 @@ export class FlowchartCanvas {
 
   private blockCounter = 0;
   private edgeCounter = 0;
+  private focusedNodeId: string | null = null;
+  private nodeAttachMenuEl: HTMLElement;
+  private nodeAttachMenuCustomPos: { left: number; top: number } | null = null;
   private copiedNodeData: FlowNodeData | null = null;
   private undoStack: string[] = [];
   private redoStack: string[] = [];
@@ -116,22 +129,13 @@ export class FlowchartCanvas {
             clientY
           );
           if (targetNode) {
-            if (block.manifest.id === 'models-list') {
-              this.attachModelToPrompt(targetNode.data.id);
-              return;
-            }
-            this.attachVariableToTarget(targetNode.data.id, {
-              name: '',
-              scope: targetNode.data.type === 'input' ? 'global' : 'local',
-              mutability: 'dynamic',
-              value: '',
-            });
+            this.attachBlockToNode(block, targetNode.data.id);
             return;
           }
         }
 
-        // `models-list` è applicabile solo agganciandolo al blocco "Prompt Utente"
-        if (block.manifest.id === 'models-list') {
+        // I blocchi `attachOnly` sono applicabili solo agganciandoli a un nodo compatibile
+        if (block.manifest.attachOnly) {
           return;
         }
 
@@ -149,6 +153,15 @@ export class FlowchartCanvas {
         );
       },
     });
+
+    this.nodeAttachMenuEl = document.createElement('div');
+    this.nodeAttachMenuEl.className = 'node-attach-menu';
+    this.nodeAttachMenuEl.setAttribute('role', 'menu');
+    this.nodeAttachMenuEl.hidden = true;
+    this.nodeAttachMenuEl.addEventListener('pointerdown', (e) =>
+      e.stopPropagation()
+    );
+    this.workspace.appendChild(this.nodeAttachMenuEl);
 
     this.localAiPanel = new LocalAiPanel(
       workspace,
@@ -700,6 +713,10 @@ export class FlowchartCanvas {
 
     if (!isMiddleClick && !isEmptyBackground) return;
 
+    if (isEmptyBackground) {
+      this.setFocusedNode(null);
+    }
+
     e.preventDefault();
     this.isPanning = true;
     this.panStartClientX = e.clientX;
@@ -768,6 +785,7 @@ export class FlowchartCanvas {
     if (this.coordsEl) {
       this.coordsEl.textContent = `X: ${Math.round(-this.panX)} · Y: ${Math.round(-this.panY)}`;
     }
+    this.positionNodeAttachMenu();
     if (this.zoomBtn) {
       this.zoomBtn.textContent = `${Math.round(this.zoom * 100)}%`;
     }
@@ -870,6 +888,9 @@ export class FlowchartCanvas {
     }
     entry.el.remove();
     this.nodes.delete(id);
+    if (this.focusedNodeId === id) {
+      this.setFocusedNode(null);
+    }
     this.edges = this.edges.filter(
       (e) => e.sourceNodeId !== id && e.targetNodeId !== id
     );
@@ -1132,6 +1153,241 @@ export class FlowchartCanvas {
     });
   }
 
+  private attachBlockToNode(block: RegisteredBlock, targetNodeId: string): void {
+    const targetEntry = this.nodes.get(targetNodeId);
+    if (!targetEntry) return;
+    if (block.manifest.id === 'models-list') {
+      this.attachModelToPrompt(targetNodeId);
+      return;
+    }
+    if (block.manifest.id === 'project-path') {
+      this.attachProjectPathToPrompt(targetNodeId);
+      return;
+    }
+    this.attachVariableToTarget(targetNodeId, {
+      name: '',
+      scope: targetEntry.data.type === 'input' ? 'global' : 'local',
+      mutability: 'dynamic',
+      value: '',
+    });
+  }
+
+  private setFocusedNode(nodeId: string | null): void {
+    if (this.focusedNodeId !== nodeId) {
+      this.nodeAttachMenuCustomPos = null;
+    }
+    this.focusedNodeId = nodeId;
+    this.nodes.forEach((entry, id) => {
+      entry.el.classList.toggle('is-focused', id === nodeId);
+    });
+    this.renderNodeAttachMenu();
+  }
+
+  private renderNodeAttachMenu(): void {
+    this.nodeAttachMenuEl.innerHTML = '';
+    if (!this.focusedNodeId) {
+      this.nodeAttachMenuEl.hidden = true;
+      return;
+    }
+
+    const entry = this.nodes.get(this.focusedNodeId);
+    if (!entry) {
+      this.nodeAttachMenuEl.hidden = true;
+      return;
+    }
+
+    const attachables = blockRegistry.getAttachableBlocksFor(entry.data.type);
+    if (attachables.length === 0) {
+      this.nodeAttachMenuEl.hidden = true;
+      return;
+    }
+
+    const header = document.createElement('div');
+    header.className = 'node-attach-menu__header';
+    header.textContent = `Aggiungi a ${entry.data.title}`;
+    this.enableAttachMenuDrag(header);
+    this.nodeAttachMenuEl.appendChild(header);
+
+    for (const block of attachables) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'node-attach-menu__item';
+      btn.setAttribute('role', 'menuitem');
+      btn.innerHTML = `
+        <span class="blocks-tree__icon blocks-tree__icon--${block.manifest.id}" aria-hidden="true">${getBlockIconSvg(block.manifest.id)}</span>
+        <span class="node-attach-menu__label">${block.manifest.name}</span>
+        <span class="blocks-tree__grip" aria-hidden="true">${DRAG_GRIP_SVG}</span>
+      `;
+      this.enableAttachMenuItemDrag(btn, block, entry);
+      this.nodeAttachMenuEl.appendChild(btn);
+    }
+
+    this.nodeAttachMenuEl.hidden = false;
+    this.positionNodeAttachMenu();
+  }
+
+  private enableAttachMenuItemDrag(
+    btn: HTMLElement,
+    block: RegisteredBlock,
+    targetEntry: { data: FlowNodeData; el: HTMLElement }
+  ): void {
+    let active = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let ghostEl: HTMLElement | null = null;
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      active = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) > 4) {
+        moved = true;
+        ghostEl = createBlockPreviewNode(block);
+        ghostEl.classList.add('blocks-panel__drag-ghost');
+        document.body.appendChild(ghostEl);
+        document.body.classList.add('is-dragging-palette-block');
+      }
+      if (moved && ghostEl) {
+        ghostEl.style.left = `${e.clientX}px`;
+        ghostEl.style.top = `${e.clientY}px`;
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!active) return;
+      active = false;
+
+      if (ghostEl) {
+        ghostEl.remove();
+        ghostEl = null;
+        document.body.classList.remove('is-dragging-palette-block');
+      }
+
+      if (!moved) return;
+
+      if (block.manifest.id === 'models-list') {
+        const hitModelId = this.findAttachedModelAt(
+          targetEntry.el,
+          e.clientX,
+          e.clientY
+        );
+        if (hitModelId) {
+          this.attachSubModelToPrompt(targetEntry.data.id, hitModelId);
+          this.positionNodeAttachMenu();
+          return;
+        }
+      }
+
+      const rect = targetEntry.el.getBoundingClientRect();
+      const insideNode =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+      if (insideNode) {
+        this.attachBlockToNode(block, targetEntry.data.id);
+        this.positionNodeAttachMenu();
+      }
+    });
+  }
+
+  private enableAttachMenuDrag(headerEl: HTMLElement): void {
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let originLeft = 0;
+    let originTop = 0;
+
+    headerEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      originLeft = parseFloat(this.nodeAttachMenuEl.style.left) || 0;
+      originTop = parseFloat(this.nodeAttachMenuEl.style.top) || 0;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const wsRect = this.workspace.getBoundingClientRect();
+      const menuWidth = this.nodeAttachMenuEl.offsetWidth || 200;
+      const menuHeight = this.nodeAttachMenuEl.offsetHeight || 140;
+      const left = Math.max(
+        8,
+        Math.min(originLeft + (e.clientX - startX), wsRect.width - menuWidth - 8)
+      );
+      const top = Math.max(
+        8,
+        Math.min(originTop + (e.clientY - startY), wsRect.height - menuHeight - 8)
+      );
+      this.nodeAttachMenuCustomPos = { left, top };
+      this.nodeAttachMenuEl.style.left = `${left}px`;
+      this.nodeAttachMenuEl.style.top = `${top}px`;
+    });
+
+    window.addEventListener('pointerup', () => {
+      dragging = false;
+    });
+  }
+
+  private positionNodeAttachMenu(): void {
+    if (this.nodeAttachMenuEl.hidden || !this.focusedNodeId) return;
+    const entry = this.nodes.get(this.focusedNodeId);
+    if (!entry) {
+      this.nodeAttachMenuEl.hidden = true;
+      return;
+    }
+
+    const wsRect = this.workspace.getBoundingClientRect();
+    const menuWidth = this.nodeAttachMenuEl.offsetWidth || 200;
+    const menuHeight = this.nodeAttachMenuEl.offsetHeight || 140;
+
+    if (this.nodeAttachMenuCustomPos) {
+      const left = Math.max(
+        8,
+        Math.min(this.nodeAttachMenuCustomPos.left, wsRect.width - menuWidth - 8)
+      );
+      const top = Math.max(
+        8,
+        Math.min(this.nodeAttachMenuCustomPos.top, wsRect.height - menuHeight - 8)
+      );
+      this.nodeAttachMenuEl.style.left = `${left}px`;
+      this.nodeAttachMenuEl.style.top = `${top}px`;
+      return;
+    }
+
+    const nodeRect = entry.el.getBoundingClientRect();
+    const stackEl = entry.el.querySelector<HTMLElement>(':scope > .node-attached-stack');
+    const stackRect =
+      stackEl && getComputedStyle(stackEl).display !== 'none'
+        ? stackEl.getBoundingClientRect()
+        : null;
+
+    const rightEdge = Math.max(nodeRect.right, stackRect?.right ?? nodeRect.right);
+    const leftEdge = Math.min(nodeRect.left, stackRect?.left ?? nodeRect.left);
+
+    let left = rightEdge - wsRect.left + 18;
+    if (left + menuWidth > wsRect.width - 10) {
+      left = leftEdge - wsRect.left - menuWidth - 18;
+    }
+    left = Math.max(8, Math.min(left, wsRect.width - menuWidth - 8));
+
+    let top = nodeRect.top - wsRect.top;
+    top = Math.max(8, Math.min(top, wsRect.height - menuHeight - 8));
+
+    this.nodeAttachMenuEl.style.left = `${left}px`;
+    this.nodeAttachMenuEl.style.top = `${top}px`;
+  }
+
   private attachModelToPrompt(targetNodeId: string): void {
     const targetEntry = this.nodes.get(targetNodeId);
     if (!targetEntry) return;
@@ -1178,6 +1434,29 @@ export class FlowchartCanvas {
     this.renderEdges();
     this.recordHistory(before);
     window.dispatchEvent(new CustomEvent('nativagent:models-changed'));
+  }
+
+  private attachProjectPathToPrompt(targetNodeId: string): void {
+    const targetEntry = this.nodes.get(targetNodeId);
+    if (!targetEntry) return;
+    if (targetEntry.data.projectPathEnabled) return;
+    const before = this.captureSnapshot();
+    targetEntry.data.projectPathEnabled = true;
+    targetEntry.data.projectPath ??= '';
+    refreshNodeView(targetEntry.el, targetEntry.data);
+    this.renderEdges();
+    this.recordHistory(before);
+    window.dispatchEvent(new CustomEvent('nativagent:project-path-changed'));
+  }
+
+  public setPromptProjectPath(path: string): void {
+    const promptEntry =
+      this.nodes.get('root-user-prompt') ??
+      Array.from(this.nodes.values()).find((e) => e.data.type === 'input');
+    if (!promptEntry) return;
+    promptEntry.data.projectPath = path;
+    refreshNodeView(promptEntry.el, promptEntry.data);
+    window.dispatchEvent(new CustomEvent('nativagent:project-path-changed'));
   }
 
   private attachVariableToTarget(
@@ -1262,9 +1541,16 @@ export class FlowchartCanvas {
 
     let dragSnapshot: string | undefined;
 
+    nodeEl.addEventListener('pointerdown', (e) => {
+      if (e.button === 0) {
+        this.setFocusedNode(data.id);
+      }
+    });
+
     handleEl.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.stopPropagation();
+      this.setFocusedNode(data.id);
       dragging = true;
       startX = e.clientX;
       startY = e.clientY;
@@ -1280,6 +1566,7 @@ export class FlowchartCanvas {
       data.y = originY + (e.clientY - startY) / this.zoom;
       nodeEl.style.transform = `translate(${data.x}px, ${data.y}px)`;
       this.renderEdges();
+      this.positionNodeAttachMenu();
 
       const manifest = blockRegistry.get(data.type)?.manifest;
       const attachTargets = manifest ? this.getAttachTargets(manifest) : [];

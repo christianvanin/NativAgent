@@ -3,6 +3,10 @@ import {
   refreshAttachedModelsView,
 } from './attachedModels';
 import {
+  attachProjectPathContainer,
+  refreshAttachedProjectPathView,
+} from '../../blocks/project-path';
+import {
   attachVariablesContainer,
   refreshAttachedVariablesView,
 } from './attachedVariables';
@@ -29,11 +33,13 @@ export const NATIVE_BLOCKS: RegisteredBlock[] = [
       ctx.nodeData.models ??= [];
       attachVariablesContainer(ctx, true);
       attachModelsContainer(ctx);
+      attachProjectPathContainer(ctx);
       return null;
     },
     onRefresh(nodeEl) {
       refreshAttachedVariablesView(nodeEl);
       refreshAttachedModelsView(nodeEl);
+      refreshAttachedProjectPathView(nodeEl);
     },
   },
   {

@@ -201,7 +201,11 @@ export class WorkflowRunner {
             : (portBuffer.get(`${currentNode.id}:in`) ?? '');
 
         this.canvas.setNodeExecutionState(currentNode.id, 'running');
-        void emit('chat:status', { statusText: `Esecuzione: ${currentNode.title}...` });
+        void emit('chat:status', {
+          statusText: `Esecuzione: ${currentNode.title}...`,
+          nodeTitle: currentNode.title,
+          nodeType: currentNode.type,
+        });
         await this.log(
           sessionId,
           `[STEP ${steps}] ${currentNode.title} (${currentNode.type})`
@@ -599,6 +603,13 @@ export class WorkflowRunner {
   ): Promise<FlowEdgeData | undefined> {
     const outgoing = edges.filter((e) => {
       if (e.sourceNodeId !== sourceNode.id) return false;
+      if (
+        sourceNode.type === 'input' &&
+        sourceNode.projectPathEnabled &&
+        e.sourcePort === 'project-path'
+      ) {
+        return true;
+      }
       if (branchPort) {
         if (sourceNode.type === 'if') {
           return (
@@ -620,7 +631,11 @@ export class WorkflowRunner {
     let firstTriggeredEdge: FlowEdgeData | undefined;
 
     for (const edge of outgoing) {
-      portBuffer.set(`${edge.targetNodeId}:${edge.targetPort}`, outputValue);
+      const edgeValue =
+        sourceNode.type === 'input' && edge.sourcePort === 'project-path'
+          ? (sourceNode.projectPath ?? '')
+          : outputValue;
+      portBuffer.set(`${edge.targetNodeId}:${edge.targetPort}`, edgeValue);
 
       const targetNode = nodeMap.get(edge.targetNodeId);
       if (!targetNode) continue;
@@ -837,6 +852,9 @@ export class WorkflowRunner {
     switch (node.type) {
       case 'input': {
         variables['prompt'] = currentPayload;
+        if (node.projectPathEnabled) {
+          variables['projectPath'] = node.projectPath ?? '';
+        }
         for (const attached of node.attachedVariables ?? []) {
           if (attached.name.trim()) {
             const val = attached.value ?? currentPayload;
@@ -1006,15 +1024,36 @@ export class WorkflowRunner {
           thinkingEnabled = isTruthyPayload(rawThinking);
         }
 
+        let mandatorySkillPrompt = '';
+        const skillVar = (node.attachedVariables ?? []).find(
+          (v) => v.id === 'var-skill' || v.name === 'skill'
+        );
+        if (skillVar) {
+          const rawSkill = this.resolveAttachedValue(
+            node,
+            skillVar,
+            nodeMap,
+            edges,
+            variables,
+            nodeOutputs,
+            portBuffer,
+            currentPayload
+          ).trim();
+          if (rawSkill) {
+            mandatorySkillPrompt = `[MANDATORY SKILL INSTRUCTIONS - YOU MUST FOLLOW THESE STRICTLY]\n${rawSkill}\n[END OF MANDATORY SKILL INSTRUCTIONS]`;
+          }
+        }
+
         await this.log(
           sessionId,
-          `  AI Locale (${modelName}, thinking=${thinkingEnabled ? 'ON' : 'OFF'}) <- ${currentPayload ? JSON.stringify(currentPayload) : '"" (vuoto)'}`
+          `  AI Locale (${modelName}, thinking=${thinkingEnabled ? 'ON' : 'OFF'}${mandatorySkillPrompt ? ', skill=ON' : ''}) <- ${currentPayload ? JSON.stringify(currentPayload) : '"" (vuoto)'}`
         );
 
         const response = await invoke<string>('run_local_ai_inference', {
           modelName,
           prompt: currentPayload,
           think: thinkingEnabled,
+          system: mandatorySkillPrompt || null,
           projectId: this.canvas.getProjectId(),
         });
 
@@ -1098,6 +1137,24 @@ export class WorkflowRunner {
         }
         await this.log(sessionId, `  Modello selezionato: ${chosen.name}`);
         return { branchPort: chosen.id };
+      }
+
+      case 'skill': {
+        const skillPath = node.skillPath?.trim() ?? '';
+        if (!skillPath) {
+          throw new Error(
+            'Nessun file Skill selezionato sul blocco Skill.'
+          );
+        }
+        const skillContent = await invoke<string>('read_skill_file', {
+          path: skillPath,
+        });
+        setPayload(skillContent);
+        await this.log(
+          sessionId,
+          `[SKILL] Caricato "${skillPath}" (${skillContent.length} caratteri)`
+        );
+        return {};
       }
 
       case 'output': {

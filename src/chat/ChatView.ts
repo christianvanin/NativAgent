@@ -1,15 +1,28 @@
+export interface ChatStepItem {
+  label: string;
+  state: 'running' | 'done';
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   statusText?: string;
   state?: 'running' | 'done' | 'error';
+  createdAt?: number;
+  startedAt?: number;
+  durationMs?: number;
+  steps?: ChatStepItem[];
+  liveThinking?: string;
 }
 
 export interface ChatSession {
   id: string;
   title: string;
   messages: ChatMessage[];
+  projectPath?: string;
+  updatedAt?: number;
+  pinned?: boolean;
 }
 
 export interface ChatSubModelOption {
@@ -26,10 +39,62 @@ export interface ChatModelOption {
 export interface ChatViewCallbacks {
   onStartRunWithPrompt: (prompt: string, modelId?: string) => void;
   onStopRun: () => void;
+  onPickProjectPath?: () => void;
 }
 
 const SESSIONS_STORAGE_KEY = 'nativagent.chat.sessions';
 const ACTIVE_SESSION_STORAGE_KEY = 'nativagent.chat.activeId';
+
+function formatPublishedDate(timestamp?: number): string {
+  if (!timestamp) return '';
+  try {
+    return new Intl.DateTimeFormat('it-IT', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(timestamp));
+  } catch {
+    return '';
+  }
+}
+
+function formatDuration(ms?: number): string {
+  if (ms === undefined || ms < 0) return '';
+  const totalSec = Math.round(ms / 1000);
+  if (totalSec < 1) return '< 1s';
+  if (totalSec < 60) return `${totalSec}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+}
+
+function formatRelativeAge(timestamp?: number): string {
+  if (!timestamp) return '';
+  const diffMs = Math.max(0, Date.now() - timestamp);
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  return `${days}d`;
+}
+
+function getProjectGroupInfo(projectPath?: string): {
+  key: string;
+  label: string;
+  path: string;
+} {
+  const trimmed = projectPath?.trim() ?? '';
+  if (!trimmed) {
+    return { key: '__noproject__', label: 'noproject', path: '' };
+  }
+  const parts = trimmed.split(/[\\/]+/).filter(Boolean);
+  const label = parts[parts.length - 1] ?? trimmed;
+  return { key: trimmed, label, path: trimmed };
+}
 
 function splitThinkingOutput(raw: string): { answer: string; thinking: string } {
   const thinkBlocks: string[] = [];
@@ -75,6 +140,9 @@ export class ChatView {
   private textareaEl: HTMLTextAreaElement;
   private sendBtnEl: HTMLButtonElement;
   private hintEl: HTMLElement;
+  private composerContextEl: HTMLElement;
+  private projectPathBtnEl: HTMLButtonElement;
+  private projectPathLabelEl: HTMLElement;
   private modelPickerWrapEl: HTMLElement;
   private modelPickerBtnEl: HTMLButtonElement;
   private modelPickerMenuEl: HTMLElement;
@@ -82,8 +150,12 @@ export class ChatView {
   private sessions: ChatSession[] = [];
   private activeSessionId: string;
   private activeAssistantMsgId: string | null = null;
+  private liveTimerInterval: number | null = null;
   private availableModels: ChatModelOption[] = [];
   private selectedModelId: string | undefined = undefined;
+  private currentProjectPathEnabled = false;
+  private currentProjectPath = '';
+  private collapsedGroups = new Set<string>();
   private isRunning = false;
   private isWaitingPrompt = false;
   private callbacks: ChatViewCallbacks;
@@ -149,6 +221,28 @@ export class ChatView {
 
     const composer = document.createElement('div');
     composer.className = 'chat-composer';
+
+    this.composerContextEl = document.createElement('div');
+    this.composerContextEl.className = 'chat-composer__context';
+    this.composerContextEl.hidden = true;
+
+    this.projectPathBtnEl = document.createElement('button');
+    this.projectPathBtnEl.type = 'button';
+    this.projectPathBtnEl.className = 'chat-composer__context-btn';
+    this.projectPathBtnEl.title = 'Seleziona cartella o file';
+    this.projectPathBtnEl.innerHTML = `
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.5H12.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"/>
+      </svg>
+    `;
+
+    this.projectPathLabelEl = document.createElement('span');
+    this.projectPathLabelEl.textContent = 'Scegli progetto...';
+    this.projectPathBtnEl.appendChild(this.projectPathLabelEl);
+    this.projectPathBtnEl.addEventListener('click', () => {
+      this.callbacks.onPickProjectPath?.();
+    });
+    this.composerContextEl.appendChild(this.projectPathBtnEl);
 
     this.textareaEl = document.createElement('textarea');
     this.textareaEl.className = 'chat-composer__input';
@@ -219,17 +313,46 @@ export class ChatView {
 
     composerActions.appendChild(this.sendBtnEl);
     footer.append(footerLeft, composerActions);
-    composer.append(this.textareaEl, footer);
+    composer.append(this.composerContextEl, this.textareaEl, footer);
     composerWrap.appendChild(composer);
 
     mainEl.append(this.threadScrollEl, composerWrap);
     this.rootEl.append(sidebarEl, mainEl);
     mountEl.appendChild(this.rootEl);
 
+    const toggleSidebarBtn = document.getElementById('btn-toggle-sidebar');
+    toggleSidebarBtn?.addEventListener('click', () => {
+      this.rootEl.classList.toggle('is-sidebar-collapsed');
+    });
+
     this.updateSendButtonIcon();
     this.renderSessions();
     this.renderMessages();
     this.textareaEl.focus();
+  }
+
+  public setProjectPath(enabled: boolean, path: string): void {
+    this.currentProjectPathEnabled = enabled;
+    this.currentProjectPath = path;
+    this.composerContextEl.hidden = !enabled;
+    const trimmed = path.trim();
+
+    const active = this.getActiveSession();
+    if (active && active.messages.length === 0) {
+      active.projectPath = enabled && trimmed ? trimmed : undefined;
+      this.saveSessions();
+      this.renderSessions();
+    }
+
+    if (!trimmed) {
+      this.projectPathLabelEl.textContent = 'Scegli progetto...';
+      this.projectPathBtnEl.title = 'Seleziona cartella o file';
+      return;
+    }
+    const parts = trimmed.split(/[\\/]+/).filter(Boolean);
+    const folderName = parts[parts.length - 1] ?? trimmed;
+    this.projectPathLabelEl.textContent = folderName;
+    this.projectPathBtnEl.title = trimmed;
   }
 
   public setModels(models: ChatModelOption[]): void {
@@ -455,9 +578,33 @@ export class ChatView {
     this.isRunning = running;
     if (!running) {
       this.isWaitingPrompt = false;
+      this.stopLiveTimer();
       this.hintEl.textContent = 'Invio per eseguire · Shift+Invio per andare a capo';
+    } else {
+      this.startLiveTimer();
     }
     this.updateSendButtonIcon();
+  }
+
+  private startLiveTimer(): void {
+    if (this.liveTimerInterval !== null) return;
+    this.liveTimerInterval = window.setInterval(() => {
+      const msg = this.getActiveAssistantMessage();
+      if (!msg || !msg.startedAt) return;
+      const timerEl = this.threadInnerEl.querySelector<HTMLElement>(
+        `[data-live-timer-id="${msg.id}"]`
+      );
+      if (timerEl) {
+        timerEl.textContent = formatDuration(Math.max(0, Date.now() - msg.startedAt));
+      }
+    }, 500);
+  }
+
+  private stopLiveTimer(): void {
+    if (this.liveTimerInterval !== null) {
+      window.clearInterval(this.liveTimerInterval);
+      this.liveTimerInterval = null;
+    }
   }
 
   public setWaitingForPrompt(waiting: boolean): void {
@@ -471,20 +618,53 @@ export class ChatView {
     this.updateSendButtonIcon();
   }
 
-  public updateRunStatus(statusText: string): void {
+  public updateRunStatus(statusText: string, nodeTitle?: string): void {
     const msg = this.getActiveAssistantMessage();
     if (!msg) return;
     msg.statusText = statusText;
+    if (nodeTitle) {
+      const steps = (msg.steps ??= []);
+      for (const s of steps) {
+        s.state = 'done';
+      }
+      steps.push({ label: nodeTitle, state: 'running' });
+    }
     this.saveSessions();
     this.renderMessages();
+  }
+
+  public updateLiveStream(thinking: string, response: string): void {
+    const msg = this.getActiveAssistantMessage();
+    if (!msg) return;
+    const parsed = response ? splitThinkingOutput(response) : { answer: '', thinking: '' };
+    const nextThinking = thinking.trim() || parsed.thinking;
+    msg.liveThinking = nextThinking;
+
+    const thinkingEl = this.threadInnerEl.querySelector<HTMLElement>(
+      `[data-live-thinking-id="${msg.id}"]`
+    );
+    if (thinkingEl) {
+      thinkingEl.textContent = nextThinking;
+      thinkingEl.hidden = !nextThinking;
+      this.threadScrollEl.scrollTop = this.threadScrollEl.scrollHeight;
+    } else if (nextThinking) {
+      this.renderMessages();
+    }
   }
 
   public finishRunOutput(outputText: string): void {
     const msg = this.getActiveAssistantMessage();
     if (!msg) return;
+    const now = Date.now();
     msg.content = outputText;
     msg.statusText = 'Completato';
     msg.state = 'done';
+    msg.createdAt = now;
+    msg.durationMs = msg.startedAt ? Math.max(0, now - msg.startedAt) : undefined;
+    for (const s of msg.steps ?? []) {
+      s.state = 'done';
+    }
+    this.stopLiveTimer();
     this.activeAssistantMsgId = null;
     this.saveSessions();
     this.renderMessages();
@@ -493,9 +673,16 @@ export class ChatView {
   public finishRunError(errorText: string): void {
     const msg = this.getActiveAssistantMessage();
     if (!msg) return;
+    const now = Date.now();
     msg.content = errorText;
     msg.statusText = 'Errore';
     msg.state = 'error';
+    msg.createdAt = now;
+    msg.durationMs = msg.startedAt ? Math.max(0, now - msg.startedAt) : undefined;
+    for (const s of msg.steps ?? []) {
+      s.state = 'done';
+    }
+    this.stopLiveTimer();
     this.activeAssistantMsgId = null;
     this.saveSessions();
     this.renderMessages();
@@ -539,11 +726,20 @@ export class ChatView {
     );
   }
 
-  private createNewSession(): void {
+  private createNewSession(explicitProjectPath?: string): void {
+    const resolvedPath =
+      explicitProjectPath !== undefined
+        ? explicitProjectPath.trim() || undefined
+        : this.currentProjectPathEnabled && this.currentProjectPath.trim()
+          ? this.currentProjectPath.trim()
+          : undefined;
+    const now = Date.now();
     const session: ChatSession = {
-      id: `chat-${Date.now()}`,
+      id: `chat-${now}`,
       title: 'Nuova Chat',
       messages: [],
+      projectPath: resolvedPath,
+      updatedAt: now,
     };
     this.sessions.unshift(session);
     this.activeSessionId = session.id;
@@ -581,19 +777,25 @@ export class ChatView {
 
   private appendUserAndStartAssistant(promptText: string): void {
     const session = this.getActiveSession();
+    const now = Date.now();
+    session.updatedAt = now;
     if (session.messages.length === 0) {
       const cleanTitle = promptText.trim().replace(/\s+/g, ' ');
       session.title =
         cleanTitle.length > 32 ? `${cleanTitle.slice(0, 32)}…` : cleanTitle || 'Nuova Chat';
+      session.projectPath =
+        this.currentProjectPathEnabled && this.currentProjectPath.trim()
+          ? this.currentProjectPath.trim()
+          : session.projectPath;
     }
-
     session.messages.push({
-      id: `msg-u-${Date.now()}`,
+      id: `msg-u-${now}`,
       role: 'user',
       content: promptText,
+      createdAt: now,
     });
 
-    const assistantId = `msg-a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const assistantId = `msg-a-${now}-${Math.random().toString(36).slice(2, 6)}`;
     this.activeAssistantMsgId = assistantId;
     session.messages.push({
       id: assistantId,
@@ -601,6 +803,8 @@ export class ChatView {
       content: '',
       statusText: 'Avvio esecuzione workflow...',
       state: 'running',
+      createdAt: now,
+      startedAt: now,
     });
 
     this.saveSessions();
@@ -638,44 +842,155 @@ export class ChatView {
       this.sendBtnEl.classList.remove('is-stop');
       this.sendBtnEl.title = 'Invia prompt';
       this.sendBtnEl.innerHTML =
-        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
     }
   }
 
   private renderSessions(): void {
     this.sessionsListEl.innerHTML = '';
+
+    const groups = new Map<
+      string,
+      { label: string; path: string; sessions: ChatSession[] }
+    >();
+
     for (const session of this.sessions) {
-      const row = document.createElement('div');
-      row.className = 'chat-session-row';
-      if (session.id === this.activeSessionId) {
-        row.classList.add('is-active');
+      const info = getProjectGroupInfo(session.projectPath);
+      let group = groups.get(info.key);
+      if (!group) {
+        group = { label: info.label, path: info.path, sessions: [] };
+        groups.set(info.key, group);
+      }
+      group.sessions.push(session);
+    }
+
+    const sortedGroups = Array.from(groups.entries()).sort(([keyA], [keyB]) => {
+      if (keyA === '__noproject__') return 1;
+      if (keyB === '__noproject__') return -1;
+      return 0;
+    });
+
+    for (const [groupKey, group] of sortedGroups) {
+      const groupEl = document.createElement('div');
+      groupEl.className = 'chat-project-group';
+
+      const headerEl = document.createElement('div');
+      headerEl.className = 'chat-project-group__header';
+      if (group.path) {
+        headerEl.title = group.path;
       }
 
-      const title = document.createElement('span');
-      title.className = 'chat-session-row__title';
-      title.textContent = session.title;
+      const headerLeft = document.createElement('button');
+      headerLeft.type = 'button';
+      headerLeft.className = 'chat-project-group__toggle';
+      headerLeft.innerHTML = `
+        <svg class="chat-project-group__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.5H12.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"/>
+        </svg>
+        <span class="chat-project-group__name"></span>
+      `;
+      const nameSpan = headerLeft.querySelector('.chat-project-group__name');
+      if (nameSpan) nameSpan.textContent = group.label;
 
-      const deleteBtn = document.createElement('button');
-      deleteBtn.type = 'button';
-      deleteBtn.className = 'chat-session-row__delete';
-      deleteBtn.title = 'Elimina chat';
-      deleteBtn.setAttribute('aria-label', 'Elimina chat');
-      deleteBtn.innerHTML =
-        '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
-      deleteBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.deleteSession(session.id);
-      });
-
-      row.append(title, deleteBtn);
-      row.addEventListener('click', () => {
-        this.activeSessionId = session.id;
-        this.saveSessions();
+      headerLeft.addEventListener('click', () => {
+        if (this.collapsedGroups.has(groupKey)) {
+          this.collapsedGroups.delete(groupKey);
+        } else {
+          this.collapsedGroups.add(groupKey);
+        }
         this.renderSessions();
-        this.renderMessages();
       });
 
-      this.sessionsListEl.appendChild(row);
+      const addInGroupBtn = document.createElement('button');
+      addInGroupBtn.type = 'button';
+      addInGroupBtn.className = 'chat-project-group__add';
+      addInGroupBtn.title = `Nuova chat in ${group.label}`;
+      addInGroupBtn.setAttribute('aria-label', `Nuova chat in ${group.label}`);
+      addInGroupBtn.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9"/></svg>';
+      addInGroupBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.collapsedGroups.delete(groupKey);
+        this.createNewSession(group.path);
+      });
+
+      headerEl.append(headerLeft, addInGroupBtn);
+      groupEl.appendChild(headerEl);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'chat-project-group__list';
+      listEl.hidden = this.collapsedGroups.has(groupKey);
+
+      const sortedSessions = [...group.sessions].sort((a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+          return a.pinned ? -1 : 1;
+        }
+        return (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
+      });
+
+      for (const session of sortedSessions) {
+        const row = document.createElement('div');
+        row.className = 'chat-session-row';
+        if (session.id === this.activeSessionId) {
+          row.classList.add('is-active');
+        }
+        if (session.pinned) {
+          row.classList.add('is-pinned');
+        }
+
+        const title = document.createElement('span');
+        title.className = 'chat-session-row__title';
+        title.textContent = session.title;
+
+        const ageText = formatRelativeAge(session.updatedAt);
+        const metaEl = document.createElement('span');
+        metaEl.className = 'chat-session-row__meta';
+        metaEl.textContent = ageText;
+
+        const actionsEl = document.createElement('div');
+        actionsEl.className = 'chat-session-row__actions';
+
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'chat-session-row__action-btn';
+        if (session.pinned) pinBtn.classList.add('is-pinned');
+        pinBtn.title = session.pinned ? 'Rimuovi fissaggio' : 'Fissa in alto';
+        pinBtn.setAttribute('aria-label', pinBtn.title);
+        pinBtn.innerHTML =
+          '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5 13.5 6.5l-2 1-2.5 2.5.5 2.5-1.5 1.5-2.5-2.5-3 3-.5-.5 3-3L2.5 8 4 6.5l2.5.5L9 4.5l.5-2Z"/></svg>';
+        pinBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          session.pinned = !session.pinned;
+          this.saveSessions();
+          this.renderSessions();
+        });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'chat-session-row__action-btn is-delete';
+        deleteBtn.title = 'Elimina chat';
+        deleteBtn.setAttribute('aria-label', 'Elimina chat');
+        deleteBtn.innerHTML =
+          '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4.5 4l.6 9a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-9"/></svg>';
+        deleteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.deleteSession(session.id);
+        });
+
+        actionsEl.append(pinBtn, deleteBtn);
+        row.append(title, metaEl, actionsEl);
+        row.addEventListener('click', () => {
+          this.activeSessionId = session.id;
+          this.saveSessions();
+          this.renderSessions();
+          this.renderMessages();
+        });
+
+        listEl.appendChild(row);
+      }
+
+      groupEl.appendChild(listEl);
+      this.sessionsListEl.appendChild(groupEl);
     }
   }
 
@@ -715,47 +1030,86 @@ export class ChatView {
         const showStatus = msg.state !== 'done';
         const showCopy = Boolean(visibleAnswer && msg.state !== 'error');
 
-        const createCopyBtn = (floating: boolean): HTMLButtonElement => {
-          const copyBtn = document.createElement('button');
-          copyBtn.type = 'button';
-          copyBtn.className = floating
-            ? 'chat-msg__copy-btn is-floating'
-            : 'chat-msg__copy-btn';
-          copyBtn.textContent = 'Copia';
-          copyBtn.addEventListener('click', () => {
-            void navigator.clipboard?.writeText(visibleAnswer);
-            copyBtn.textContent = 'Copiato!';
-            window.setTimeout(() => {
-              copyBtn.textContent = 'Copia';
-            }, 1400);
-          });
-          return copyBtn;
-        };
+        const copyIconSvg =
+          '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"/></svg>';
+        const checkIconSvg =
+          '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
 
         if (showStatus) {
-          const headerRow = document.createElement('div');
-          headerRow.className = 'chat-msg__header';
+          const progressDetails = document.createElement('details');
+          progressDetails.className = 'chat-msg__progress';
+          progressDetails.open = true;
 
-          const statusRow = document.createElement('div');
-          statusRow.className = 'chat-msg__status';
+          const summary = document.createElement('summary');
+          summary.className = 'chat-msg__progress-summary';
+
+          const statusLeft = document.createElement('span');
+          statusLeft.className = 'chat-msg__status';
 
           const dot = document.createElement('span');
           dot.className = `chat-msg__dot is-${msg.state ?? 'running'}`;
 
           const label = document.createElement('span');
+          label.className = 'chat-msg__status-label';
           label.textContent = msg.statusText ?? '';
 
-          statusRow.append(dot, label);
-          headerRow.appendChild(statusRow);
+          statusLeft.append(dot, label);
 
-          if (showCopy) {
-            headerRow.appendChild(createCopyBtn(false));
+          const statusRight = document.createElement('span');
+          statusRight.className = 'chat-msg__progress-right';
+
+          const timerSpan = document.createElement('span');
+          timerSpan.className = 'chat-msg__live-timer';
+          timerSpan.dataset.liveTimerId = msg.id;
+          timerSpan.textContent = msg.startedAt
+            ? formatDuration(Math.max(0, Date.now() - msg.startedAt))
+            : '0s';
+
+          statusRight.innerHTML =
+            '<svg class="chat-msg__progress-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 3 7.5 6l-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          statusRight.prepend(timerSpan);
+
+          summary.append(statusLeft, statusRight);
+          progressDetails.appendChild(summary);
+
+          const progressBody = document.createElement('div');
+          progressBody.className = 'chat-msg__progress-body';
+
+          if (msg.steps && msg.steps.length > 0) {
+            const stepsList = document.createElement('div');
+            stepsList.className = 'chat-msg__steps';
+            for (const step of msg.steps) {
+              const stepRow = document.createElement('div');
+              stepRow.className = `chat-msg__step is-${step.state}`;
+              const stepIcon = document.createElement('span');
+              stepIcon.className = 'chat-msg__step-icon';
+              stepIcon.textContent = step.state === 'done' ? '✓' : '●';
+              const stepLabel = document.createElement('span');
+              stepLabel.textContent = step.label;
+              stepRow.append(stepIcon, stepLabel);
+              stepsList.appendChild(stepRow);
+            }
+            progressBody.appendChild(stepsList);
           }
 
-          card.appendChild(headerRow);
-        } else if (showCopy) {
-          card.classList.add('has-floating-copy');
-          card.appendChild(createCopyBtn(true));
+          const liveThinkEl = document.createElement('div');
+          liveThinkEl.className = 'chat-msg__live-thinking';
+          liveThinkEl.dataset.liveThinkingId = msg.id;
+          const liveThinkText = msg.liveThinking?.trim() ?? '';
+          liveThinkEl.textContent = liveThinkText;
+          liveThinkEl.hidden = !liveThinkText;
+          progressBody.appendChild(liveThinkEl);
+
+          progressDetails.appendChild(progressBody);
+          card.appendChild(progressDetails);
+        } else {
+          const durationLabel = formatDuration(msg.durationMs);
+          if (durationLabel) {
+            const durationEl = document.createElement('div');
+            durationEl.className = 'chat-msg__duration';
+            durationEl.textContent = `Worked for ${durationLabel}`;
+            card.appendChild(durationEl);
+          }
         }
 
         if (msg.content) {
@@ -786,12 +1140,7 @@ export class ChatView {
 
             const summary = document.createElement('summary');
             summary.className = 'chat-msg__thinking-toggle';
-            summary.innerHTML = `
-              <svg class="chat-msg__thinking-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path d="M4.5 3 7.5 6l-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span>Pensiero</span>
-            `;
+            summary.textContent = 'Thinking';
 
             const thinkingBody = document.createElement('div');
             thinkingBody.className = 'chat-msg__thinking-body';
@@ -800,6 +1149,40 @@ export class ChatView {
             thinkingDetails.append(summary, thinkingBody);
             card.appendChild(thinkingDetails);
           }
+        }
+
+        const publishedLabel = formatPublishedDate(msg.createdAt);
+        if (msg.state !== 'running' && (showCopy || publishedLabel)) {
+          const footerRow = document.createElement('div');
+          footerRow.className = 'chat-msg__footer';
+
+          if (showCopy) {
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'chat-msg__copy-btn';
+            copyBtn.title = 'Copia risposta';
+            copyBtn.setAttribute('aria-label', 'Copia risposta');
+            copyBtn.innerHTML = copyIconSvg;
+            copyBtn.addEventListener('click', () => {
+              void navigator.clipboard?.writeText(visibleAnswer);
+              copyBtn.innerHTML = checkIconSvg;
+              copyBtn.classList.add('is-copied');
+              window.setTimeout(() => {
+                copyBtn.innerHTML = copyIconSvg;
+                copyBtn.classList.remove('is-copied');
+              }, 1400);
+            });
+            footerRow.appendChild(copyBtn);
+          }
+
+          if (publishedLabel) {
+            const dateEl = document.createElement('span');
+            dateEl.className = 'chat-msg__timestamp';
+            dateEl.textContent = publishedLabel;
+            footerRow.appendChild(dateEl);
+          }
+
+          card.appendChild(footerRow);
         }
 
         wrap.appendChild(card);

@@ -203,14 +203,154 @@ async fn run_local_ai_inference(
     model_name: String,
     prompt: String,
     think: Option<bool>,
+    system: Option<String>,
     project_id: Option<String>,
 ) -> Result<String, String> {
     let pid = project_id.unwrap_or_else(|| "default-project".to_string());
     tauri::async_runtime::spawn_blocking(move || {
-        ollama_runtime::run_inference(&app, &model_name, &prompt, think, &pid)
+        ollama_runtime::run_inference(&app, &model_name, &prompt, think, system, &pid)
     })
     .await
     .map_err(|e| format!("Errore inferenza AI locale: {e}"))?
+}
+
+#[tauri::command]
+async fn pick_skill_file() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = r#"
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class DpiHelper {
+    [DllImport("user32.dll")]
+    public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")]
+    public static extern bool SetProcessDPIAware();
+}
+"@
+try {
+    if (-not [DpiHelper]::SetProcessDpiAwarenessContext([IntPtr]::new(-4))) {
+        [void][DpiHelper]::SetProcessDPIAware()
+    }
+} catch {
+    try { [void][DpiHelper]::SetProcessDPIAware() } catch {}
+}
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$dialog = New-Object System.Windows.Forms.OpenFileDialog
+$dialog.Title = "Seleziona file Skill"
+$dialog.Filter = "File Skill (*.skill;*.md;*.txt)|*.skill;*.md;*.txt|Tutti i file (*.*)|*.*"
+$dialog.CheckFileExists = $true
+if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  Write-Output $dialog.FileName
+}
+"#;
+            let out = Command::new("powershell")
+                .args(["-NoProfile", "-STA", "-Command", script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| format!("Impossibile aprire il selettore file: {e}"))?;
+
+            if !out.status.success() {
+                return Ok(None);
+            }
+            let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if selected.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(selected))
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            Ok(None)
+        }
+    })
+    .await
+    .map_err(|e| format!("Errore selezione file skill: {e}"))?
+}
+
+#[tauri::command]
+fn read_skill_file(path: String) -> Result<String, String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("Nessun file skill selezionato.".to_string());
+    }
+    fs::read_to_string(trimmed).map_err(|e| format!("Impossibile leggere il file skill: {e}"))
+}
+
+#[tauri::command]
+async fn pick_project_folder() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = r#"
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class DpiHelper {
+    [DllImport("user32.dll")]
+    public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")]
+    public static extern bool SetProcessDPIAware();
+}
+"@
+try {
+    if (-not [DpiHelper]::SetProcessDpiAwarenessContext([IntPtr]::new(-4))) {
+        [void][DpiHelper]::SetProcessDPIAware()
+    }
+} catch {
+    try { [void][DpiHelper]::SetProcessDPIAware() } catch {}
+}
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$sentinel = "__SELEZIONA_CARTELLA__"
+$dialog = New-Object System.Windows.Forms.OpenFileDialog
+$dialog.Title = "Seleziona una cartella o un file di testo"
+$dialog.Filter = "Tutti i file (*.*)|*.*|File di testo e codice|*.txt;*.md;*.json;*.ts;*.tsx;*.js;*.jsx;*.py;*.go;*.rs;*.c;*.cpp;*.h;*.html;*.css;*.xml;*.yaml;*.yml;*.csv;*.log;*.ini;*.toml;*.env;*.sh;*.bat;*.ps1"
+$dialog.ValidateNames = $false
+$dialog.CheckFileExists = $false
+$dialog.CheckPathExists = $true
+$dialog.FileName = $sentinel
+if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+  $chosen = $dialog.FileName
+  if ([System.IO.Path]::GetFileName($chosen) -eq $sentinel) {
+    $chosen = [System.IO.Path]::GetDirectoryName($chosen)
+  }
+  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  Write-Output $chosen
+}
+"#;
+            let out = Command::new("powershell")
+                .args(["-NoProfile", "-STA", "-Command", script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| format!("Impossibile aprire il selettore cartella: {e}"))?;
+
+            if !out.status.success() {
+                return Ok(None);
+            }
+            let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if selected.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(selected))
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            Ok(None)
+        }
+    })
+    .await
+    .map_err(|e| format!("Errore selezione cartella: {e}"))?
 }
 
 #[tauri::command]
@@ -254,6 +394,9 @@ pub fn run() {
             check_local_model_status,
             check_model_thinking_support,
             run_local_ai_inference,
+            pick_project_folder,
+            pick_skill_file,
+            read_skill_file,
             open_chat_window,
             os_terminal::open_os_terminal,
             os_terminal::poll_os_terminal_prompt,

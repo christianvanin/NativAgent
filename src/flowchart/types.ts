@@ -36,6 +36,9 @@ export interface FlowNodeData {
   variableValue?: string;
   attachedVariables?: AttachedVariable[];
   models?: ModelBranchItem[];
+  projectPathEnabled?: boolean;
+  projectPath?: string;
+  skillPath?: string;
   code?: string;
   hfModelUrl?: string;
   localModelName?: string;
@@ -70,6 +73,7 @@ export interface BlockManifest {
     out: boolean;
   };
   width?: number;
+  attachOnly?: boolean;
   attachTargetType?: string;
   attachTargetTypes?: string[];
 }

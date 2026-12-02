@@ -1,0 +1,15 @@
+{
+  "id": "project-path",
+  "name": "Project Path",
+  "version": "1.0.0",
+  "author": "NativAgent Core",
+  "description": "Specifica il percorso locale di un progetto dal PC, utilizzabile in Chat e come uscita del Prompt Utente.",
+  "category": "core",
+  "showInPalette": true,
+  "ports": {
+    "in": false,
+    "out": false
+  },
+  "attachOnly": true,
+  "attachTargetTypes": ["input"]
+}

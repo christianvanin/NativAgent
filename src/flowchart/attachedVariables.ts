@@ -92,7 +92,17 @@ export function attachVariablesContainer(
     render;
 
   render();
-  ctx.nodeEl.appendChild(attachedListEl);
+  getOrCreateAttachedStack(ctx.nodeEl).appendChild(attachedListEl);
+}
+
+export function getOrCreateAttachedStack(nodeEl: HTMLElement): HTMLElement {
+  let stack = nodeEl.querySelector<HTMLElement>(':scope > .node-attached-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.className = 'node-attached-stack';
+    nodeEl.appendChild(stack);
+  }
+  return stack;
 }
 
 export function refreshAttachedVariablesView(nodeEl: HTMLElement): void {

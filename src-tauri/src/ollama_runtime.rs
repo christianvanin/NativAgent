@@ -81,6 +81,8 @@ struct OllamaTagModel {
 #[derive(Deserialize)]
 struct OllamaGenerateResponse {
     response: Option<String>,
+    thinking: Option<String>,
+    done: Option<bool>,
     error: Option<String>,
 }
 
@@ -1007,6 +1009,7 @@ pub fn run_inference(
     model_name: &str,
     prompt: &str,
     think: Option<bool>,
+    system: Option<String>,
     project_id: &str,
 ) -> Result<String, String> {
     let trimmed = model_name.trim();
@@ -1022,28 +1025,39 @@ pub fn run_inference(
         .map_err(|e| format!("Errore client HTTP: {e}"))?;
 
     let think_enabled = think.unwrap_or(false);
+    let system_prompt = system.unwrap_or_default().trim().to_string();
     let generate_url = format!("http://{OLLAMA_HOST}/api/generate");
+
+    let mut body_with_think = serde_json::json!({
+        "model": trimmed,
+        "prompt": prompt,
+        "stream": true,
+        "think": think_enabled
+    });
+    if !system_prompt.is_empty() {
+        body_with_think["system"] = serde_json::Value::String(system_prompt.clone());
+    }
+
     let mut resp = client
         .post(&generate_url)
-        .json(&serde_json::json!({
-            "model": trimmed,
-            "prompt": prompt,
-            "stream": false,
-            "think": think_enabled
-        }))
+        .json(&body_with_think)
         .send()
         .map_err(|e| format!("Errore esecuzione inferenza locale: {e}"))?;
 
     if resp.status() == reqwest::StatusCode::BAD_REQUEST {
         let body = resp.text().unwrap_or_default();
         if body.to_lowercase().contains("think") {
+            let mut body_no_think = serde_json::json!({
+                "model": trimmed,
+                "prompt": prompt,
+                "stream": true
+            });
+            if !system_prompt.is_empty() {
+                body_no_think["system"] = serde_json::Value::String(system_prompt.clone());
+            }
             resp = client
                 .post(&generate_url)
-                .json(&serde_json::json!({
-                    "model": trimmed,
-                    "prompt": prompt,
-                    "stream": false
-                }))
+                .json(&body_no_think)
                 .send()
                 .map_err(|e| format!("Errore esecuzione inferenza locale: {e}"))?;
         } else {
@@ -1057,13 +1071,50 @@ pub fn run_inference(
         return Err(format!("Inferenza Ollama fallita (HTTP {status}): {body}"));
     }
 
-    let data = resp
-        .json::<OllamaGenerateResponse>()
-        .map_err(|e| format!("Errore parsing risposta Ollama: {e}"))?;
+    let reader = BufReader::new(resp);
+    let mut full_response = String::new();
+    let mut full_thinking = String::new();
+    let mut last_emit = Instant::now();
 
-    if let Some(err) = data.error {
-        return Err(err);
+    for line_res in reader.lines() {
+        let line = line_res.map_err(|e| format!("Errore lettura stream Ollama: {e}"))?;
+        let trimmed_line = line.trim();
+        if trimmed_line.is_empty() {
+            continue;
+        }
+        let chunk: OllamaGenerateResponse = match serde_json::from_str(trimmed_line) {
+            Ok(c) => c,
+            Err(_) => continue,
+        };
+        if let Some(err) = chunk.error {
+            return Err(err);
+        }
+        if let Some(t) = chunk.thinking {
+            full_thinking.push_str(&t);
+        }
+        if let Some(r) = chunk.response {
+            full_response.push_str(&r);
+        }
+
+        let is_done = chunk.done.unwrap_or(false);
+        if is_done || last_emit.elapsed() >= Duration::from_millis(80) {
+            let _ = app.emit(
+                "chat:stream",
+                serde_json::json!({
+                    "thinking": full_thinking,
+                    "response": full_response
+                }),
+            );
+            last_emit = Instant::now();
+        }
+        if is_done {
+            break;
+        }
     }
 
-    Ok(data.response.unwrap_or_default())
+    if full_thinking.trim().is_empty() {
+        Ok(full_response)
+    } else {
+        Ok(format!("<think>{full_thinking}</think>\n{full_response}"))
+    }
 }

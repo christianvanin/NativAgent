@@ -1,0 +1,14 @@
+{
+  "id": "skill",
+  "name": "Skill",
+  "version": "1.0.0",
+  "author": "NativAgent Core",
+  "description": "Carica un file Skill (.skill / .md / .txt) che l'AI Locale dovrà seguire obbligatoriamente.",
+  "category": "ai",
+  "showInPalette": true,
+  "ports": {
+    "in": false,
+    "out": true
+  },
+  "width": 230
+}

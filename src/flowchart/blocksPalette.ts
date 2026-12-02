@@ -32,13 +32,49 @@ const BLOCK_ICONS: Record<string, string> = {
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4h10M8 4v8.5M5.5 12.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   'models-list':
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4.5h10M3 8h7M3 11.5h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="12.5" cy="8" r="1.5" fill="currentColor"/></svg>',
+  'project-path':
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.5H12.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  skill:
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V5.5L9.5 2Z" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 2v3.5H13M5.5 8.5h5M5.5 11h3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
 };
 
 const DEFAULT_BLOCK_ICON =
   '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.4"/></svg>';
 
-const DRAG_GRIP_SVG =
+export function getBlockIconSvg(blockId: string): string {
+  return BLOCK_ICONS[blockId] ?? DEFAULT_BLOCK_ICON;
+}
+
+export const DRAG_GRIP_SVG =
   '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="4" r="1.1"/><circle cx="10.5" cy="4" r="1.1"/><circle cx="5.5" cy="8" r="1.1"/><circle cx="10.5" cy="8" r="1.1"/><circle cx="5.5" cy="12" r="1.1"/><circle cx="10.5" cy="12" r="1.1"/></svg>';
+
+export function createBlockPreviewNode(block: RegisteredBlock): HTMLElement {
+  const previewNode = document.createElement('div');
+  previewNode.className = `flow-node flow-node--${block.manifest.id} blocks-panel__preview-node`;
+  previewNode.style.width = `${block.manifest.width ?? 190}px`;
+
+  const previewHeader = document.createElement('div');
+  previewHeader.className = 'flow-node__header';
+  const previewTitle = document.createElement('span');
+  previewTitle.className = 'flow-node__title';
+  previewTitle.textContent = block.manifest.name;
+  previewHeader.appendChild(previewTitle);
+  previewNode.appendChild(previewHeader);
+
+  if (block.manifest.ports.in) {
+    const previewIn = document.createElement('div');
+    previewIn.className = 'flow-node__port flow-node__port--in';
+    previewNode.appendChild(previewIn);
+  }
+
+  if (block.manifest.ports.out) {
+    const previewOut = document.createElement('div');
+    previewOut.className = 'flow-node__port flow-node__port--out';
+    previewNode.appendChild(previewOut);
+  }
+
+  return previewNode;
+}
 
 /**
  * Fixed left Explorer-style sidebar listing all available blocks with search and drag-and-drop.
@@ -69,6 +105,11 @@ export class BlocksPalette {
   }
 
   public openContextMenu(clientX: number, clientY: number): void {
+    if (this.pasteMenuBtn.style.display === 'none') {
+      this.hideContextMenu();
+      return;
+    }
+
     const rect = this.workspace.getBoundingClientRect();
     const localX = clientX - rect.left;
     const localY = clientY - rect.top;
@@ -116,28 +157,6 @@ export class BlocksPalette {
     menu.className = 'canvas-context-menu';
     menu.setAttribute('role', 'menu');
 
-    const newBlockBtn = document.createElement('button');
-    newBlockBtn.type = 'button';
-    newBlockBtn.className = 'canvas-context-menu__item';
-    newBlockBtn.setAttribute('role', 'menuitem');
-    newBlockBtn.innerHTML = `
-      <span class="canvas-context-menu__left">
-        <span class="canvas-context-menu__icon" aria-hidden="true">
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-            <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-          </svg>
-        </span>
-        <span>Cerca blocco</span>
-      </span>
-    `;
-
-    newBlockBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.hideContextMenu();
-      this.searchInputEl.focus();
-      this.searchInputEl.select();
-    });
-
     this.pasteMenuBtn = document.createElement('button');
     this.pasteMenuBtn.type = 'button';
     this.pasteMenuBtn.className = 'canvas-context-menu__item';
@@ -150,7 +169,7 @@ export class BlocksPalette {
       this.hideContextMenu();
     });
 
-    menu.append(newBlockBtn, this.pasteMenuBtn);
+    menu.append(this.pasteMenuBtn);
     this.workspace.appendChild(menu);
     return menu;
   }
@@ -226,38 +245,10 @@ export class BlocksPalette {
         <span class="blocks-tree__grip" aria-hidden="true">${DRAG_GRIP_SVG}</span>
       `;
 
-      const previewNode = this.createPreviewNode(block);
+      const previewNode = createBlockPreviewNode(block);
       this.enablePaletteItemDrag(rowBtn, previewNode, block);
       this.listEl.appendChild(rowBtn);
     }
-  }
-
-  private createPreviewNode(block: RegisteredBlock): HTMLElement {
-    const previewNode = document.createElement('div');
-    previewNode.className = `flow-node flow-node--${block.manifest.id} blocks-panel__preview-node`;
-    previewNode.style.width = `${block.manifest.width ?? 190}px`;
-
-    const previewHeader = document.createElement('div');
-    previewHeader.className = 'flow-node__header';
-    const previewTitle = document.createElement('span');
-    previewTitle.className = 'flow-node__title';
-    previewTitle.textContent = block.manifest.name;
-    previewHeader.appendChild(previewTitle);
-    previewNode.appendChild(previewHeader);
-
-    if (block.manifest.ports.in) {
-      const previewIn = document.createElement('div');
-      previewIn.className = 'flow-node__port flow-node__port--in';
-      previewNode.appendChild(previewIn);
-    }
-
-    if (block.manifest.ports.out) {
-      const previewOut = document.createElement('div');
-      previewOut.className = 'flow-node__port flow-node__port--out';
-      previewNode.appendChild(previewOut);
-    }
-
-    return previewNode;
   }
 
   private enablePaletteItemDrag(

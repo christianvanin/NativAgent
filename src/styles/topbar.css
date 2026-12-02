@@ -11,7 +11,7 @@
   flex-shrink: 0;
   user-select: none;
   background: var(--bg-topbar);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: none;
 }
 
 .top-bar__left,
@@ -215,10 +215,10 @@
   gap: 2px;
   min-width: 210px;
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-default);
   border-radius: 16px;
-  background: #1f1f21;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+  background: var(--bg-surface);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
 }
 
 .run-dropdown.is-open .run-dropdown__menu {
@@ -429,4 +429,28 @@
 
 .top-bar-btn:active {
   background: var(--bg-surface);
+}
+
+.app-toast {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.app-toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }

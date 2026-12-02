@@ -1,3 +1,4 @@
+import { getOrCreateAttachedStack } from './attachedVariables';
 import type { BlockRenderContext, ModelBranchItem } from './types';
 
 function notifyModelsChanged(): void {
@@ -134,7 +135,7 @@ export function attachModelsContainer(ctx: BlockRenderContext): void {
   ).__renderAttachedModels = render;
 
   render();
-  ctx.nodeEl.appendChild(containerEl);
+  getOrCreateAttachedStack(ctx.nodeEl).appendChild(containerEl);
 }
 
 export function refreshAttachedModelsView(nodeEl: HTMLElement): void {
